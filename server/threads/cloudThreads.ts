@@ -26,15 +26,9 @@ export async function readCloudThreads(options: { claudeCommand: string; spawnPr
   const sessions = await askForSessions(options.claudeCommand, options.spawnProcess ?? spawn);
   const oldest = Date.now() - KEEP_QUIET_SESSIONS_MS;
   return sessions
-    .map((session) => {
-      const thread = toRawThread(session);
-      // Running, or stopped at a prompt: shown however old. A question left in text ages out like the rest.
-      const status = asText(asRecord(session)?.status);
-      return thread && { thread, isAsking: status === 'running' || status === 'pending' || status === 'requires_action' };
-    })
-    .filter((entry) => entry !== null)
-    .filter(({ thread, isAsking }) => isAsking || Date.parse(thread.updatedAt) >= oldest)
-    .map(({ thread }) => thread);
+    .map(toRawThread)
+    .filter((thread) => thread !== null)
+    .filter((thread) => thread.state === 'working' || thread.state === 'needs-you' || Date.parse(thread.updatedAt) >= oldest);
 }
 
 function childEnvironment(): NodeJS.ProcessEnv {
@@ -90,24 +84,15 @@ function readResponse(line: string, requestId: string): Record<string, unknown> 
   }
 }
 
-/** The command line does not document the field's name, so it is found by what it holds. */
-function turnEnding(row: Record<string, unknown>): Record<string, unknown> | null {
-  if (row.status_category !== undefined) return row;
-  return Object.values(row).map(asRecord).find((value) => value?.status_category !== undefined) ?? null;
-}
-
 function toRawThread(session: unknown): RawThread | null {
   const row = asRecord(session);
   const id = asText(row?.id);
-  let state = STATES[asText(row?.status) ?? ''];
+  const state = STATES[asText(row?.status) ?? ''];
   if (!row || !id || !state) return null;
   const repository = asRecord(row.repository);
   const owner = asText(repository?.owner);
   const name = asText(repository?.name);
-  const ending = turnEnding(row);
-  // An idle session that asked for something in plain text is only told apart by how its last turn ended.
-  if (state === 'finished' && ending?.status_category === 'blocked') state = 'needs-you';
-  const summary = asText(ending?.needs_action) ?? asText(ending?.recent_action) ?? asText(row.summary);
+  const summary = asText(row.summary);
   const updatedAt = Date.parse(asText(row.updated_at) ?? '');
   return {
     id: `claude-ai:${id}`,
