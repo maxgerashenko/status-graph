@@ -161,6 +161,19 @@ async function chooseProject(): Promise<void> {
   writePrivateFile(path, `${JSON.stringify({ ...settings, projects: [{ id, repository }] }, null, 2)}\n`);
 }
 
+/** `--project-chat <session id>`: also show the threads of that claude.ai project. */
+async function addProjectChat(sessionId: string): Promise<void> {
+  if (!/^(session|cse)_[A-Za-z0-9]+$/.test(sessionId)) throw new Error('A session id starts with "session_" or "cse_".');
+  const path = join(dataFolder, 'config.json');
+  const settings = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) as { projects?: { projectChats?: string[] }[] } : {};
+  const project = settings.projects?.[0];
+  if (!project) throw new Error('Run setup without options first.');
+  project.projectChats = [...new Set([...(project.projectChats ?? []), sessionId])];
+  writePrivateFile(path, `${JSON.stringify(settings, null, 2)}\n`);
+  await startService();
+  console.log('Added. The threads of that project show after the next update.');
+}
+
 /* ---------- install and uninstall ---------- */
 
 function localHostName(): string | null {
@@ -213,7 +226,8 @@ try {
   const [option, ...more] = process.argv.slice(2);
   if (option === undefined) await install();
   else if (option === '--uninstall' && more.length === 0) uninstall();
-  else throw new Error('Use: node dist/server/setup.js [--uninstall]');
+  else if (option === '--project-chat' && more.length === 1) await addProjectChat(more[0]!);
+  else throw new Error('Use: node dist/server/setup.js [--uninstall | --project-chat <session id>]');
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'Setup failed.');
   process.exitCode = 1;

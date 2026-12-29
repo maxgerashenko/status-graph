@@ -262,6 +262,8 @@ export interface ProjectConfig {
   inProgressLabel: string;
   /** Folder names of local clones, to tell which Mac threads belong to the project. */
   folderNames: string[];
+  /** Session ids of claude.ai project chats, whose threads belong to this project. */
+  projectChats: string[];
 }
 
 export interface AppConfig {

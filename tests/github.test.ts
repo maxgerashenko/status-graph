@@ -11,7 +11,7 @@ const project: ProjectConfig = {
   sizeLabels: { 'size:M': 'M' },
   decisionLabel: 'decision',
   inProgressLabel: 'coding',
-  folderNames: ['shop'],
+  folderNames: ['shop'], projectChats: [],
 };
 
 function issue(number: number, body: string | null = null, more: object = {}) {

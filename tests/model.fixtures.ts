@@ -28,7 +28,7 @@ export function input(extra: Partial<ModelInput> = {}): ModelInput {
   return {
     project: {
       id: 'demo', name: 'Demo', repository: 'someone/demo', laneLabels: {}, sizeLabels: {},
-      decisionLabel: 'decision', inProgressLabel: 'coding', folderNames: [],
+      decisionLabel: 'decision', inProgressLabel: 'coding', folderNames: [], projectChats: [],
     },
     tasks: [], pullRequests: [], threads: [], resources: [], questions: [], scores: new Map(), login: 'owner',
     threadLinks: {}, ...extra,

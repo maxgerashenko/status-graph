@@ -45,6 +45,17 @@ The page is not encrypted, so use it on your home Wi-Fi only.
 - Other settings: `~/.status-graph/config.json` (for example `{ "port": 3300 }`), then run setup again.
 - Problems: look in `~/Library/Logs/status-graph.log`.
 
+## Threads of a claude.ai project
+
+claude.ai leaves project threads out of the session list. To show them, ask in the project chat
+"What is your Claude Code session id?" and run on the Mac:
+
+```sh
+node dist/server/setup.js --project-chat session_...
+```
+
+This reads through parts of the `claude` command line that are not documented, so an update of it can break this.
+
 ## Uninstall
 
 ```sh
