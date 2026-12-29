@@ -20,7 +20,9 @@ function mergeSameSession(threads: RawThread[]): RawThread[] {
     const twin = thread.url ? cloudByUrl.get(thread.url) : undefined;
     if (!twin) return thread;
     merged.add(twin);
-    return { ...thread, title: twin.title, repository: thread.repository ?? twin.repository };
+    // The hooks cannot tell a question asked in text from a finished turn; claude.ai can.
+    const asked = thread.state === 'finished' && twin.state === 'needs-you' ? { state: twin.state, lastText: twin.lastText } : {};
+    return { ...thread, ...asked, title: twin.title, repository: thread.repository ?? twin.repository };
   });
   return [...completed, ...threads.filter((thread) => thread.source !== 'mac' && !merged.has(thread))];
 }

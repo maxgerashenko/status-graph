@@ -26,7 +26,7 @@ describe('ThreadMap', () => {
     fireEvent.click(screen.getByRole('button', { name: /Helper/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Big goal/ }));
     fireEvent.click(screen.getByRole('button', { name: /Merge 1/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Your decision 1/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Your decision 2/ }));
     expect(onSelect.mock.calls.map((call) => call[0])).toEqual([
       { kind: 'task', number: 1 }, { kind: 'row', id: 'row' }, { kind: 'main', id: 'main:3' },
       { kind: 'resource', id: 'merge' }, { kind: 'reason', reason: 'decision' },

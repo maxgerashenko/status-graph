@@ -44,6 +44,33 @@ function fakeClaude(answer: (requestId: string) => object) {
 }
 
 describe('readCloudThreads', () => {
+  it('counts an idle session that is blocked on the owner as needing them', async () => {
+    const now = new Date().toISOString();
+    const ended = (category: string) => ({ status_category: category, needs_action: `do the ${category} thing`, recent_action: 'did it' });
+    const { spawnProcess } = fakeClaude((requestId) => ({
+      subtype: 'success',
+      request_id: requestId,
+      response: {
+        status: 'ok',
+        sessions: [
+          { id: 'session_1', status: 'idle', updated_at: now, any_name: ended('blocked') },
+          { id: 'session_2', status: 'idle', updated_at: now, any_name: ended('completed') },
+          { id: 'session_3', status: 'idle', updated_at: now, status_category: 'blocked' },
+          { id: 'session_4', status: 'running', updated_at: now, any_name: ended('blocked') },
+          { id: 'session_5', status: 'idle', updated_at: '2000-01-01T00:00:00Z', any_name: ended('blocked') },
+        ],
+      },
+    }));
+    const threads = await readCloudThreads({ claudeCommand: 'claude', spawnProcess });
+    expect(threads.map((thread) => [thread.id, thread.state])).toEqual([
+      ['claude-ai:session_1', 'needs-you'],
+      ['claude-ai:session_2', 'finished'],
+      ['claude-ai:session_3', 'needs-you'],
+      ['claude-ai:session_4', 'working'],
+    ]);
+    expect(threads[0]?.lastText).toBe('do the blocked thing');
+  });
+
   it('maps sessions and keeps hooks and connectors off', async () => {
     const now = new Date().toISOString();
     const { spawnProcess, seen } = fakeClaude((requestId) => ({

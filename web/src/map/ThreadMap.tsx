@@ -87,7 +87,10 @@ function ReasonFilters({ state, selection, onSelect }: GraphProps) {
       <span className="mapHint">Why it is stopped</span>
       {REASONS.map(({ reason, name, mark, tint }) => {
         const pressed = selection?.kind === 'reason' && selection.reason === reason;
-        const count = state.tasks.filter((task) => task.reason === reason).length;
+        // A thread without an open issue waits or works all the same.
+        const loose = state.threads.filter((thread) => thread.issueNumbers.length === 0
+          && thread.state === (reason === 'decision' ? 'needs-you' : reason === 'working' ? 'working' : null));
+        const count = state.tasks.filter((task) => task.reason === reason).length + loose.length;
         return (
           <button type="button" key={reason} className="mapFilter" aria-pressed={pressed}
             onClick={() => onSelect({ kind: 'reason', reason })}>
