@@ -11,7 +11,7 @@ const minute = 60_000;
 function project(id: string): ProjectConfig {
   return {
     id, name: `Project ${id}`, repository: `someone/${id}`, laneLabels: {}, sizeLabels: {},
-    decisionLabel: 'decision', inProgressLabel: 'coding', folderNames: [id],
+    decisionLabel: 'decision', inProgressLabel: 'coding', folderNames: [id], projectChats: [],
   };
 }
 

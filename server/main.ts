@@ -13,6 +13,7 @@ import { Scores } from './scores.ts';
 import { loadSecrets } from './secrets.ts';
 import { StateService } from './stateService.ts';
 import { readCloudThreads } from './threads/cloudThreads.ts';
+import { readProjectThreads } from './threads/projectThreads.ts';
 import { MacThreads } from './threads/macThreads.ts';
 import { matchThreads } from './threads/matchThreads.ts';
 import { readPickerRuns } from './threads/pickerRuns.ts';
@@ -51,7 +52,13 @@ function start(): void {
     buildQuestions,
     macThreads: new MacThreads({ filePath: join(dataFolder, 'mac-threads.json') }),
     readPickerRuns: (project) => readPickerRuns(config.pickerFolder, project.repository),
-    readCloudThreads: () => readCloudThreads({ claudeCommand }),
+    readCloudThreads: async () => (await Promise.all([
+      readCloudThreads({ claudeCommand }),
+      ...config.projects.flatMap((project) => project.projectChats.map((hubSessionId) => readProjectThreads({
+        claudeCommand, hubSessionId, repository: project.repository,
+        filePath: join(dataFolder, `project-threads-${hubSessionId}.json`),
+      }))),
+    ])).flat(),
     matchThreads,
     readResources: (pullRequests, threads) => readResources({ macCacheFolder: config.macCacheFolder, pullRequests, threads }),
     scores: new Scores({ filePath: join(dataFolder, 'scores.json'), claudeCommand }),

@@ -70,7 +70,7 @@ describe('readCloudThreads', () => {
 
   it('rejects when the command answers with an error', async () => {
     const { spawnProcess } = fakeClaude((requestId) => ({ subtype: 'error', request_id: requestId }));
-    await expect(readCloudThreads({ claudeCommand: 'claude', spawnProcess })).rejects.toThrow('no list');
+    await expect(readCloudThreads({ claudeCommand: 'claude', spawnProcess })).rejects.toThrow('did not answer');
   });
 });
 

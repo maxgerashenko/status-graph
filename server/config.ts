@@ -9,6 +9,7 @@ const PROJECT_DEFAULTS = {
   sizeLabels: { 'size:S': 'S', 'size:M': 'M', 'size:L': 'L' },
   decisionLabel: 'decision',
   inProgressLabel: 'coding',
+  projectChats: [] as string[],
 };
 
 function defaultConfig(): AppConfig {
@@ -110,6 +111,10 @@ const PROJECT_CHECKS: Record<keyof ProjectConfig, Check> = {
   decisionLabel: text,
   inProgressLabel: text,
   folderNames: textList,
+  projectChats: (value, name) => {
+    mustBe(Array.isArray(value) && value.every((id) => isText(id) && /^(session|cse)_[A-Za-z0-9]+$/.test(id)), name, 'a list of session ids');
+    return value;
+  },
 };
 
 const projects: Check = (value, name) => {
