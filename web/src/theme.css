@@ -75,6 +75,7 @@ html { background:var(--card); -webkit-text-size-adjust:100%; }
 .tick { flex:none; width:14px; display:flex; color:var(--accent); }
 .pill { flex:none; min-width:24px; padding:1px 7px; border-radius:9px; background:var(--line); font-size:11px; font-weight:700; text-align:center; }
 .milestone .done { position:absolute; left:0; bottom:-2px; height:2px; background:var(--accent); }
+.milestone[aria-checked="false"] .done { background:var(--dash); }
 .left-out { flex:none; height:44px; display:flex; align-items:center; gap:8px; padding:0 10px; border-bottom:1px solid var(--line); background:var(--ready); font-size:12px; }
 .left-out-count { height:44px; padding:0; border:none; background:transparent; font-size:12px; font-weight:700; }
 .left-out .text-button { margin-left:auto; font-size:12px; }
