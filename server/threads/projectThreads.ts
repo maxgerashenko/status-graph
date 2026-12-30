@@ -13,7 +13,7 @@ const PAGE_SIZE = 1000;
 const MOST_PAGES = 100;
 const KEEP_QUIET_THREADS_MS = 14 * 24 * 60 * 60_000;
 /** How the last turn ended, when it leaves something for the owner to do. */
-const WAITS_FOR_OWNER = new Set(['blocked', 'review_ready']);
+const WAITS_FOR_OWNER = new Set(['need_input', 'blocked', 'review_ready']);
 
 export interface ProjectThreadsOptions extends ControlOptions {
   /** Session id of the project chat. */
@@ -79,22 +79,23 @@ function tagsOf(session: Record<string, unknown>): string[] {
   return Array.isArray(session.tags) ? session.tags.filter((tag) => typeof tag === 'string') : [];
 }
 
-function stateOf(session: Record<string, unknown>, ending: string | null): ThreadState {
+function stateOf(session: Record<string, unknown>, ending: string | null, needsAction: string | null): ThreadState {
   if (session.status === 'running' || session.status === 'pending') return 'working';
-  if (session.status === 'requires_action' || (ending && WAITS_FOR_OWNER.has(ending))) return 'needs-you';
+  if (session.status === 'requires_action' || needsAction || (ending && WAITS_FOR_OWNER.has(ending))) return 'needs-you';
   return session.status === 'failed' || ending === 'failed' ? 'stopped' : 'finished';
 }
 
 function toRawThread(id: string, session: Record<string, unknown>, repository: string): RawThread {
   const summary = asRecord(session.summary);
-  const detail = asText(summary?.status_detail);
+  const needsAction = asText(summary?.needs_action);
+  const detail = needsAction ?? asText(summary?.status_detail);
   const updatedAt = Date.parse(asText(session.updated_at) ?? '');
   return {
     id: `claude-ai:${id}`,
     source: 'claude-ai',
     lane: 'cloud',
     title: shortLine(asText(session.title) ?? 'Project thread', 120),
-    state: stateOf(session, asText(summary?.status_category)),
+    state: stateOf(session, asText(summary?.status_category), needsAction),
     branch: asText(session.branch),
     updatedAt: new Date(Number.isFinite(updatedAt) ? updatedAt : Date.now()).toISOString(),
     url: sessionUrl(id),
