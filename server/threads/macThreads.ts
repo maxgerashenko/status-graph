@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { RawThread, SourceStatus, ThreadState } from '../../shared/types.ts';
 import type { MacThreadStore } from '../interfaces.ts';
 import { readGitFacts } from './gitFolder.ts';
+import type { SessionFacts } from './macSessionFacts.ts';
 import { asRecord, asText, sessionUrl, shortLine } from './safeValues.ts';
 
 const HOUR_MS = 60 * 60_000;
@@ -31,13 +32,15 @@ interface StoredThread {
 export class MacThreads implements MacThreadStore {
   private readonly filePath: string;
   private readonly now: () => Date;
+  private readonly readSessionFacts: () => Map<string, SessionFacts>;
   private readonly threads = new Map<string, StoredThread>();
   private lastReportAt: string | null = null;
   private saveFailed = false;
 
-  constructor(options: { filePath: string; now?: () => Date }) {
+  constructor(options: { filePath: string; now?: () => Date; readSessionFacts?: () => Map<string, SessionFacts> }) {
     this.filePath = options.filePath;
     this.now = options.now ?? (() => new Date());
+    this.readSessionFacts = options.readSessionFacts ?? (() => new Map());
     this.load();
   }
 
@@ -60,7 +63,10 @@ export class MacThreads implements MacThreadStore {
 
   list(): RawThread[] {
     this.dropOld();
-    return [...this.threads.values()].map((thread) => this.toRawThread(thread));
+    const facts = this.readSessionFacts();
+    return [...this.threads.values()]
+      .filter((thread) => !facts.get(thread.sessionId)?.isArchived)
+      .map((thread) => this.toRawThread(thread, facts.get(thread.sessionId)));
   }
 
   status(): SourceStatus {
@@ -70,18 +76,18 @@ export class MacThreads implements MacThreadStore {
     return { name: 'mac-threads', ok: problem === null, lastWorkedAt: this.lastReportAt, problem };
   }
 
-  private toRawThread(thread: StoredThread): RawThread {
+  private toRawThread(thread: StoredThread, facts?: SessionFacts): RawThread {
     const silentFor = this.now().getTime() - Date.parse(thread.updatedAt);
     const isDead = thread.state === 'working' && silentFor > SILENT_WORKING_IS_STOPPED_AFTER_MS;
     return {
       id: `mac:${thread.sessionId}`,
       source: 'mac',
       lane: 'mac',
-      title: thread.title ?? (thread.cwd ? path.basename(thread.cwd) : 'Mac thread'),
+      title: facts?.title ? shortLine(facts.title, 80) : thread.title ?? (thread.cwd ? path.basename(thread.cwd) : 'Mac thread'),
       state: isDead ? 'stopped' : thread.state,
       branch: thread.branch,
       updatedAt: thread.updatedAt,
-      url: sessionUrl(thread.bridgeSessionId),
+      url: sessionUrl(thread.bridgeSessionId ?? facts?.bridgeSessionId ?? null),
       lastText: thread.lastText,
       statedIssueNumbers: [],
       repository: thread.repository,
