@@ -9,6 +9,8 @@ import { openClaudeControl, type ClaudeControl, type ControlOptions } from './cl
 import { asRecord, asText, sessionUrl, shortLine } from './safeValues.ts';
 
 const SESSION_ID = /\b(?:session|cse)_01[A-Za-z0-9]{22}\b/g;
+/** A thread in the cloud, and one that a project runs on a computer of its owner. */
+const THREAD_TAGS = ['hearth-thread', 'hearth-rc-child'];
 const PAGE_SIZE = 1000;
 const MOST_PAGES = 100;
 const KEEP_QUIET_THREADS_MS = 14 * 24 * 60 * 60_000;
@@ -39,7 +41,7 @@ export async function readProjectThreads(options: ProjectThreadsOptions): Promis
       if (!session) continue;
       const tags = tagsOf(session);
       // Other sessions that the chat happens to mention are forgotten.
-      if (!tags.includes('hearth-thread') || !tags.includes(projectTag)) known.delete(id);
+      if (!THREAD_TAGS.some((tag) => tags.includes(tag)) || !tags.includes(projectTag)) known.delete(id);
       else if (session.lifecycle_status !== 'archived') threads.push(toRawThread(id, session, options.repository));
     }
     saveIds(options.filePath, known);

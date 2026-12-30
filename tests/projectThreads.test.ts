@@ -55,8 +55,9 @@ describe('readProjectThreads', () => {
       [id('d')]: session(id('d'), { status: 'running', ...ended('blocked') }),
       [id('e')]: session(id('e'), { tags: ['hearth-thread', 'config:hearth-made-for-project:other'] }),
       [id('f')]: session(id('f'), { lifecycle_status: 'archived' }),
+      [id('h')]: session(id('h'), { status: 'running', tags: ['hearth-rc-child', projectTag] }),
     };
-    const { spawnProcess, asked } = fakeClaude(sessions, [`${id('a')} ${id('b')} ${id('c')}`, `${id('d')} ${id('e')} ${id('f')} ${id('g')} ${HUB}`]);
+    const { spawnProcess, asked } = fakeClaude(sessions, [`${id('a')} ${id('b')} ${id('c')}`, `${id('d')} ${id('e')} ${id('f')} ${id('g')} ${id('h')} ${HUB}`]);
     const filePath = path.join(mkdtempSync(path.join(tmpdir(), 'hub-')), 'threads.json');
     const options = { claudeCommand: 'claude', spawnProcess, hubSessionId: HUB, repository: 'acme/widgets', filePath };
     const threads = await readProjectThreads(options);
@@ -66,6 +67,7 @@ describe('readProjectThreads', () => {
       ['Thread c', 'finished', 'detail completed'],
       ['Thread d', 'working', 'detail blocked'],
       ['Thread g', 'needs-you', 'write A'],
+      ['Thread h', 'working', null],
     ]);
     expect(threads[0]).toMatchObject({ id: `claude-ai:${id('a')}`, repository: 'acme/widgets', url: `https://claude.ai/code/${id('a')}` });
     expect(new Set(asked.map((request) => request.subtype))).toEqual(new Set(['get_cloud_session', 'get_cloud_session_transcript']));
@@ -73,6 +75,6 @@ describe('readProjectThreads', () => {
     // A thread that the chat no longer names (compacted) is still remembered.
     const later = fakeClaude(sessions, ['nothing here']);
     const again = await readProjectThreads({ ...options, spawnProcess: later.spawnProcess });
-    expect(again).toHaveLength(5);
+    expect(again).toHaveLength(6);
   });
 });
