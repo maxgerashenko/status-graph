@@ -3,7 +3,8 @@ import path from 'node:path';
 import type { RawThread, SourceStatus, ThreadState } from '../../shared/types.ts';
 import type { MacThreadStore } from '../interfaces.ts';
 import { readGitFacts } from './gitFolder.ts';
-import { asRecord, asText, sessionUrl, shortLine } from './safeValues.ts';
+import type { SessionFacts } from './macSessionFacts.ts';
+import { asRecord, asText, meaningfulTitle, sessionUrl, shortLine } from './safeValues.ts';
 
 const HOUR_MS = 60 * 60_000;
 /** A session that died without a word must not stay "working" for ever. Long tool runs stay under this. */
@@ -31,13 +32,15 @@ interface StoredThread {
 export class MacThreads implements MacThreadStore {
   private readonly filePath: string;
   private readonly now: () => Date;
+  private readonly readSessionFacts: () => Map<string, SessionFacts>;
   private readonly threads = new Map<string, StoredThread>();
   private lastReportAt: string | null = null;
   private saveFailed = false;
 
-  constructor(options: { filePath: string; now?: () => Date }) {
+  constructor(options: { filePath: string; now?: () => Date; readSessionFacts?: () => Map<string, SessionFacts> }) {
     this.filePath = options.filePath;
     this.now = options.now ?? (() => new Date());
+    this.readSessionFacts = options.readSessionFacts ?? (() => new Map());
     this.load();
   }
 
@@ -60,7 +63,10 @@ export class MacThreads implements MacThreadStore {
 
   list(): RawThread[] {
     this.dropOld();
-    return [...this.threads.values()].map((thread) => this.toRawThread(thread));
+    const facts = this.readSessionFacts();
+    return [...this.threads.values()]
+      .filter((thread) => !facts.get(thread.sessionId)?.isArchived)
+      .map((thread) => this.toRawThread(thread, facts.get(thread.sessionId)));
   }
 
   status(): SourceStatus {
@@ -70,18 +76,18 @@ export class MacThreads implements MacThreadStore {
     return { name: 'mac-threads', ok: problem === null, lastWorkedAt: this.lastReportAt, problem };
   }
 
-  private toRawThread(thread: StoredThread): RawThread {
+  private toRawThread(thread: StoredThread, facts?: SessionFacts): RawThread {
     const silentFor = this.now().getTime() - Date.parse(thread.updatedAt);
     const isDead = thread.state === 'working' && silentFor > SILENT_WORKING_IS_STOPPED_AFTER_MS;
     return {
       id: `mac:${thread.sessionId}`,
       source: 'mac',
       lane: 'mac',
-      title: thread.title ?? (thread.cwd ? path.basename(thread.cwd) : 'Mac thread'),
+      title: titleOf(thread, facts),
       state: isDead ? 'stopped' : thread.state,
       branch: thread.branch,
       updatedAt: thread.updatedAt,
-      url: sessionUrl(thread.bridgeSessionId),
+      url: sessionUrl(thread.bridgeSessionId ?? facts?.bridgeSessionId ?? null),
       lastText: thread.lastText,
       statedIssueNumbers: [],
       repository: thread.repository,
@@ -124,6 +130,20 @@ export class MacThreads implements MacThreadStore {
       this.saveFailed = true;
     }
   }
+}
+
+/** The best name there is; the folder's name is the last resort, because the desktop app makes those up. */
+function titleOf(thread: StoredThread, facts?: SessionFacts): string {
+  const folder = thread.cwd ? path.basename(thread.cwd) : null;
+  const named = facts?.title ?? meaningfulTitle(thread.title);
+  return shortLine(named ?? branchWords(thread.branch, folder) ?? folder ?? 'Mac thread', 80);
+}
+
+/** "fix/lamp-stays-on" reads as "lamp stays on"; a main branch or one named after the folder says nothing. */
+function branchWords(branch: string | null, folder: string | null): string | null {
+  const last = branch?.split('/').at(-1);
+  if (!last || last === folder || last === 'main' || last === 'master') return null;
+  return last.replaceAll('-', ' ');
 }
 
 function newThread(sessionId: string): StoredThread {
@@ -211,9 +231,8 @@ function rememberFacts(thread: StoredThread, eventName: string, report: Record<s
   }
   const sessionTitle = asText(report.session_title);
   const prompt = asText(report.prompt);
-  if (sessionTitle) thread.title = shortLine(sessionTitle, 80);
+  const ownWords = prompt && !prompt.trimStart().startsWith('<') ? meaningfulTitle(prompt) : null;
+  if (meaningfulTitle(sessionTitle)) thread.title = shortLine(sessionTitle!, 80);
   // Prompts that start with "<" are notes from the program, not the owner's words.
-  else if (!thread.title && prompt && !prompt.trimStart().startsWith('<')) {
-    thread.title = shortLine(prompt.trim().split('\n')[0] ?? prompt, 80);
-  }
+  else if (!thread.title && ownWords) thread.title = shortLine(ownWords.split('\n')[0] ?? ownWords, 80);
 }

@@ -75,7 +75,7 @@ describe('MacThreads', () => {
     writeFileSync(path.join(folder, '.git', 'config'), '[remote "origin"]\n\turl = git@github.com:acme/widgets.git\n');
     const threads = store();
     hook(threads, 'UserPromptSubmit', { prompt: '<note>', cwd: folder });
-    expect(threads.list()[0]).toMatchObject({ branch: 'feature/7-lamp', repository: 'acme/widgets', title: path.basename(folder) });
+    expect(threads.list()[0]).toMatchObject({ branch: 'feature/7-lamp', repository: 'acme/widgets', title: '7 lamp' });
   });
 });
 

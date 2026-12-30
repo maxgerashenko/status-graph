@@ -14,6 +14,7 @@ import { loadSecrets } from './secrets.ts';
 import { StateService } from './stateService.ts';
 import { readCloudThreads } from './threads/cloudThreads.ts';
 import { readProjectThreads } from './threads/projectThreads.ts';
+import { macSessionFacts } from './threads/macSessionFacts.ts';
 import { MacThreads } from './threads/macThreads.ts';
 import { matchThreads } from './threads/matchThreads.ts';
 import { readPickerRuns } from './threads/pickerRuns.ts';
@@ -50,7 +51,7 @@ function start(): void {
     readDetails: (project, number) => readDetails(project, number, { ghCommand }),
     sendAnswer: (project, request) => sendAnswer(project, request, { ghCommand }),
     buildQuestions,
-    macThreads: new MacThreads({ filePath: join(dataFolder, 'mac-threads.json') }),
+    macThreads: new MacThreads({ filePath: join(dataFolder, 'mac-threads.json'), readSessionFacts: macSessionFacts() }),
     readPickerRuns: (project) => readPickerRuns(config.pickerFolder, project.repository),
     readCloudThreads: async () => (await Promise.all([
       readCloudThreads({ claudeCommand }),
