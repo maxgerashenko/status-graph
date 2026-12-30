@@ -55,4 +55,21 @@ describe('names of Mac sessions', () => {
     now += 60_000;
     expect(threads.list()).toEqual([]);
   });
+
+  it('takes neither the generic name from the running session nor from the hooks', () => {
+    write('.claude/sessions/10.json', { sessionId: 's1', name: 'Local session (from a project)' });
+    const threads = threadsWith(macSessionFacts(home));
+    threads.receiveHook({ session_id: 's1', hook_event_name: 'Stop', session_title: 'Local session (from a project)' });
+    expect(threads.list()[0]?.title).toBe('Mac thread');
+  });
+
+  it('names an unnamed thread after its branch, and drops attached file paths from a prompt', () => {
+    const repository = path.join(home, 'calm-owl-1');
+    write('calm-owl-1/.git/HEAD', 'ref: refs/heads/fix/lamp-stays-on\n');
+    const threads = new MacThreads({ filePath: path.join(home, 'threads.json') });
+    threads.receiveHook({ session_id: 's1', hook_event_name: 'Stop', cwd: repository });
+    threads.receiveHook({ session_id: 's2', hook_event_name: 'UserPromptSubmit', prompt: '@"/tmp/a b/shot.png" why is it red' });
+    threads.receiveHook({ session_id: 's3', hook_event_name: 'UserPromptSubmit', prompt: `@"/tmp/${'long'.repeat(30)}.png"` });
+    expect(threads.list().map((thread) => thread.title)).toEqual(['lamp stays on', 'why is it red', 'Mac thread']);
+  });
 });

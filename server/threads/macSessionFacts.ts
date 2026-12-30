@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { asRecord, asText } from './safeValues.ts';
+import { asRecord, asText, meaningfulTitle } from './safeValues.ts';
 
 export interface SessionFacts {
   title: string | null;
@@ -14,8 +14,6 @@ export interface SessionFacts {
 }
 
 const READ_AGAIN_AFTER_MS = 30_000;
-/** The title the desktop app gives a session it could not name. */
-const GENERIC_TITLES = new Set(['Local session (from a project)']);
 
 type Entry = { sessionId: string } & SessionFacts;
 
@@ -81,7 +79,7 @@ function fromDesktop(row: Record<string, unknown>): Entry | null {
   const ids: unknown[] = Array.isArray(row.bridgeSessionIds) ? row.bridgeSessionIds : [];
   return {
     sessionId,
-    title: title && !GENERIC_TITLES.has(title) ? title : null,
+    title: meaningfulTitle(title),
     bridgeSessionId: asText(ids.at(-1)),
     isArchived: row.isArchived === true,
   };
@@ -93,7 +91,7 @@ function fromRunning(row: Record<string, unknown>): Entry | null {
   return {
     sessionId,
     // A "derived" name is only the folder's name again.
-    title: row.nameSource === 'derived' ? null : asText(row.name),
+    title: row.nameSource === 'derived' ? null : meaningfulTitle(asText(row.name)),
     bridgeSessionId: asText(row.bridgeSessionId),
     isArchived: false,
   };
