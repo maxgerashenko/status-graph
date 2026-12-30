@@ -14,8 +14,7 @@ describe('litTasks', () => {
   it('lights the whole path through a task, both ways', () => expect(lit({ kind: 'task', number: 2 })).toEqual([1, 2, 3]));
   it('lights what waits behind a row', () => expect(lit({ kind: 'row', id: 'main:3/0' })).toEqual([1, 2, 3]));
   it('lights only the issues of a main thread', () => expect(lit({ kind: 'main', id: 'other' })).toEqual([4]));
-  it('lights a milestone and a reason without their paths', () => {
-    expect(lit({ kind: 'milestone', title: 'Launch' })).toEqual([4]);
+  it('lights a reason without its paths', () => {
     expect(lit({ kind: 'reason', reason: 'decision' })).toEqual([1]);
   });
   it('lights users and waiters of a resource', () => {

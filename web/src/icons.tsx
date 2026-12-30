@@ -13,6 +13,8 @@ export function Icon({ path, size = 22, width = 2, className }: IconProps) {
 }
 
 export const PATHS = {
+  milestone: 'M12 3 V21 M6 5 H17 L20 8 L17 11 H6 Z',
+  tick: 'M5 12 L10 17 L19 7',
   side: 'M4 5 H20 V19 H4 Z M10 5 V19',
   down: 'M5 9 L12 16 L19 9',
   close: 'M5 5 L19 19 M19 5 L5 19',

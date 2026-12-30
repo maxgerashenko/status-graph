@@ -54,6 +54,19 @@ interface Exchange {
   url: URL;
 }
 
+/** The page's left-out milestone titles by project id; anything else counts as nothing left out. */
+function parseLeftOut(text: string | null): Record<string, string[]> | undefined {
+  if (!text) return undefined;
+  try {
+    const value: unknown = JSON.parse(text);
+    if (typeof value !== 'object' || value === null) return undefined;
+    return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string[]] =>
+      Array.isArray(entry[1]) && entry[1].every((title) => typeof title === 'string')));
+  } catch {
+    return undefined;
+  }
+}
+
 export function createHttpServer(options: HttpOptions): Server {
   const now = options.now ?? Date.now;
   const wrongTries = new WrongTries(now);
@@ -124,7 +137,7 @@ export function createHttpServer(options: HttpOptions): Server {
   async function handleApi({ request, response, url }: Exchange): Promise<void> {
     const route = `${request.method} ${url.pathname}`;
     if (route === 'GET /api/state') {
-      return sendJson(response, 200, options.state.getState(url.searchParams.get('project') ?? undefined));
+      return sendJson(response, 200, options.state.getState(url.searchParams.get('project') ?? undefined, parseLeftOut(url.searchParams.get('leftOut'))));
     }
     if (route === 'GET /api/details') return sendDetails(response, url);
     if (request.method !== 'POST') throw new Refused(404, 'Not found.');

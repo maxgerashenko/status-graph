@@ -74,13 +74,16 @@ export interface ModelInput {
   login: string;
   /** Thread id to main issue number, picked by hand for a thread without an issue. */
   threadLinks: Record<string, number>;
+  /** Milestone titles whose issues are left out; `NO_MILESTONE_KEY` for those without one. */
+  leftOut?: Set<string>;
 }
-export type ModelViews = Pick<AppState, 'tasks' | 'mainThreads' | 'picks'>;
+export type ModelViews = Pick<AppState, 'tasks' | 'threads' | 'mainThreads' | 'picks' | 'filter'>;
 
 // server/stateService.ts   (wires the modules)
 //   export class StateService implements StateSource
 export interface StateSource {
-  getState(projectId?: string): AppState;
+  /** `leftOut` holds the left-out milestone titles by project id. */
+  getState(projectId?: string, leftOut?: Record<string, string[]>): AppState;
   /** Checks every source again. A call during a running check joins it. */
   update(): Promise<void>;
   receiveHook(payload: unknown): void;

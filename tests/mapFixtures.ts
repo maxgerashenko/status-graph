@@ -28,7 +28,7 @@ export function group(id: string, rows: number[][], extra: Partial<MainThread> =
 export function appState(extra: Partial<AppState> = {}): AppState {
   return {
     project: { id: 'demo', name: 'Demo', repository: 'someone/demo' }, projects: [], checkedAt: null, checking: false,
-    tasks: [], threads: [], mainThreads: [], milestones: [], resources: [], questions: [], sources: [],
+    tasks: [], threads: [], mainThreads: [], milestones: [], filter: { leftOut: [], needingYou: 0, withoutMilestone: 0 }, resources: [], questions: [], sources: [],
     picks: { easy: [], impact: [], parallel: [], unblocks: [], blocker: [] }, ...extra,
   };
 }

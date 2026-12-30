@@ -1,6 +1,6 @@
 import type { AppState, Resource, ResourceUser, Strategy, TaskView } from '../../shared/types.ts';
 import { findTask, resourceName, USER_STATES } from './describeSelection.ts';
-import { percent } from './format.ts';
+import { includedCount, Milestones } from './Milestones.tsx';
 import { Icon, RESOURCE_PATHS } from './icons.tsx';
 import type { Selection } from './props.ts';
 
@@ -25,6 +25,9 @@ interface SideMenuProps {
   onTab: (tab: Tab) => void;
   onStrategy: (strategy: Strategy) => void;
   onSelect: (selection: Selection) => void;
+  /** Milestone titles left out of everything shown. */
+  leftOut: string[];
+  onLeftOut: (leftOut: string[]) => void;
 }
 
 function taskFacts(state: AppState, task: TaskView): string {
@@ -64,26 +67,6 @@ function OpenTasks({ state, strategy, selection, onStrategy, onSelect }: SideMen
   );
 }
 
-function Milestones({ state, selection, onSelect }: SideMenuProps) {
-  const without = state.tasks.filter((task) => task.milestone === null).length;
-  return (
-    <>
-      {state.milestones.map((milestone) => {
-        const lit = selection?.kind === 'milestone' && selection.title === milestone.title;
-        const share = percent(milestone.closedCount, milestone.openCount + milestone.closedCount);
-        return (
-          <button key={milestone.title} className={`card milestone ${lit ? 'lit' : ''}`} onClick={() => onSelect({ kind: 'milestone', title: milestone.title })}>
-            <span className="row"><span className="name">{milestone.title}</span><span className="lead">{milestone.openCount} left</span></span>
-            <span className="bar"><span style={{ width: `${share}%` }} /></span>
-          </button>
-        );
-      })}
-      {state.milestones.length === 0 && <div className="small">No milestones.</div>}
-      {without > 0 && <div className="small">{without} open issues are in no milestone.</div>}
-    </>
-  );
-}
-
 function Shared({ state, selection, onSelect }: SideMenuProps) {
   const selectUser = (resource: Resource, user: ResourceUser) => {
     const row = state.mainThreads.flatMap((main) => main.rows).find((candidate) => user.threadId !== null && candidate.threadId === user.threadId);
@@ -116,9 +99,9 @@ function Shared({ state, selection, onSelect }: SideMenuProps) {
 }
 
 export function SideMenu(props: SideMenuProps) {
-  const tabs: { id: Tab; name: string; count: number }[] = [
+  const tabs: { id: Tab; name: string; count: number | string }[] = [
     { id: 'tasks', name: 'Open tasks', count: props.state.tasks.length },
-    { id: 'milestones', name: 'Milestones', count: props.state.milestones.length },
+    { id: 'milestones', name: 'Milestones', count: includedCount(props.state, props.leftOut) },
     { id: 'shared', name: 'Shared', count: props.state.resources.length },
   ];
   const Content = { tasks: OpenTasks, milestones: Milestones, shared: Shared }[props.tab];

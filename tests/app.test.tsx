@@ -39,7 +39,8 @@ function inventedState(changes: Partial<AppState> = {}): AppState {
     }],
     mainThreads: [],
     picks,
-    milestones: [{ title: 'Garden', url: 'https://example.com/milestone/1', openCount: 2, closedCount: 2 }],
+    filter: { leftOut: [], needingYou: 0, withoutMilestone: 1 },
+    milestones: [{ title: 'Empty', url: 'https://example.com/milestone/2', openCount: 0, closedCount: 3 }, { title: 'Garden', url: 'https://example.com/milestone/1', openCount: 2, closedCount: 2 }],
     resources: [{ id: 'lm-studio', name: 'LM Studio', known: true, users: [] }],
     questions: [{
       id: 'issue:12:0', kind: 'issue', number: 12, issueNumbers: [12], question: 'Which colour?',
@@ -162,6 +163,64 @@ describe('details', () => {
     fireEvent.touchStart(page, { touches: fingers(100) });
     fireEvent.touchMove(page, { touches: fingers(200) });
     expect(panel()).toBeNull();
+  });
+});
+
+describe('milestone filter', () => {
+  const sentLeftOut = () => {
+    const url = new URL(requests.filter((request) => request.url.startsWith('/api/state')).at(-1)!.url, 'http://x');
+    const text = url.searchParams.get('leftOut');
+    return text ? (JSON.parse(text) as Record<string, string[]>).demo : [];
+  };
+  const box = (name: RegExp) => screen.getByRole('checkbox', { name });
+
+  it('ticks and unticks with a tap, with All and None, and remembers it', async () => {
+    await open();
+    await tap(button(/Milestones/));
+    expect(screen.queryByRole('checkbox', { name: /Empty/ })).toBeNull();
+    await tap(box(/Garden/));
+    expect(sentLeftOut()).toEqual(['Garden']);
+    expect(box(/Garden/).getAttribute('aria-checked')).toBe('false');
+    expect(button(/Milestones/).textContent).toContain('1/2');
+    await tap(button('None'));
+    expect(sentLeftOut()).toEqual(['Empty', 'Garden', '']);
+    cleanup();
+    await open();
+    expect(sentLeftOut()).toEqual(['Empty', 'Garden', '']);
+    await tap(button(/Milestones/));
+    await tap(button('All'));
+    expect(sentLeftOut()).toEqual([]);
+  });
+
+  it('shows milestones without open issues only when asked', async () => {
+    await open();
+    await tap(button(/Milestones/));
+    await tap(screen.getByRole('switch', { name: 'Show empty milestones' }));
+    expect(box(/Empty/)).toBeTruthy();
+  });
+
+  it('says what is left out, offers Show all, and brings a left-out blocker back', async () => {
+    served = inventedState({
+      tasks: [inventedTask(13, 'Plant roses', { blockedBy: [12] })], questions: [],
+      filter: { leftOut: [{ number: 12, title: 'Paint the fence', milestone: 'Garden' }], needingYou: 1, withoutMilestone: 0 },
+      picks: { ...inventedState().picks, impact: [{ number: 13, lead: 'Impact 3 of 5' }] },
+    });
+    localStorage.setItem('status-graph-left-out', JSON.stringify({ demo: ['Garden'] }));
+    await open();
+    expect(screen.getByTestId('left-out').textContent).toContain('1 issue left out, 1 needs you');
+    await tap(button('Details'));
+    await tap(button(/#12\s*Paint the fence/));
+    expect(sentLeftOut()).toEqual([]);
+    await tap(button('Show all'));
+  });
+
+  it('says so when nothing is included', async () => {
+    served = inventedState({
+      tasks: [], questions: [], picks: { easy: [], impact: [], parallel: [], unblocks: [], blocker: [] },
+      filter: { leftOut: [{ number: 12, title: 'Paint the fence', milestone: 'Garden' }], needingYou: 0, withoutMilestone: 0 },
+    });
+    await open();
+    expect(screen.getByText(/No open issues to show/)).toBeTruthy();
   });
 });
 

@@ -12,7 +12,7 @@ export interface Subject {
   progress: { percent: number; text: string } | null;
   /** The coloured line: what the thread says, or what to start with. */
   note: { text: string; tone: 'warn' | 'accent' | 'muted' };
-  link: { url: string; label: 'Open issue' | 'Open milestone' } | null;
+  link: { url: string; label: 'Open issue' } | null;
   /** What to do next, in one sentence. */
   next: string;
 }
@@ -128,28 +128,6 @@ function describeMain(state: AppState, id: string): Subject {
   return { ...EMPTY, title: main.title, why: plural(main.rows.length, 'thread') + ' here.', next: 'Tap one of its threads.' };
 }
 
-function describeMilestone(state: AppState, title: string): Subject {
-  const milestone = state.milestones.find((candidate) => candidate.title === title);
-  if (!milestone) return EMPTY;
-  const tasks = state.tasks.filter((task) => task.milestone === title);
-  const lanes = [['you', 'you'], ['cloud', 'cloud'], ['mac', 'Mac']] as const;
-  const split = lanes.map(([lane, word]) => `${tasks.filter((task) => task.lane === lane).length} ${word}`).join(', ');
-  const waiting = tasks.filter((task) => task.blockedBy.length > 0).length;
-  const first = tasks.filter((task) => task.blockedBy.length === 0).sort((a, b) => b.freesCount - a.freesCount)[0];
-  const total = milestone.openCount + milestone.closedCount;
-  const note = first ? `Start with: #${first.number} ${first.title}` : '';
-  const url = safeUrl(milestone.url);
-  return {
-    ...EMPTY,
-    title,
-    why: `${plural(milestone.openCount, 'issue')} left: ${split}. ${waiting} of them wait on another task.`,
-    progress: { percent: percent(milestone.closedCount, total), text: `${milestone.closedCount} of ${total} closed` },
-    note: { text: note, tone: 'accent' },
-    link: url ? { url, label: 'Open milestone' } : null,
-    next: note || 'Nothing is ready to start.',
-  };
-}
-
 export const USER_STATES = { working: 'Working', waiting: 'Waiting', 'waits-for-you': 'Waits for you' } as const;
 
 function describeResource(resource: Resource): Subject {
@@ -166,7 +144,6 @@ export function describeSelection(state: AppState, selection: Selection | null):
     case 'task': return describeTask(state, selection.number);
     case 'row': return describeRow(state, selection.id);
     case 'main': return describeMain(state, selection.id);
-    case 'milestone': return describeMilestone(state, selection.title);
     case 'resource': {
       const resource = state.resources.find((candidate) => candidate.id === selection.id);
       return resource ? describeResource(resource) : EMPTY;

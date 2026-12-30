@@ -7,7 +7,6 @@ export type Selection =
   /** A row of the thread map, by `SubThread.id`. */
   | { kind: 'row'; id: string }
   | { kind: 'main'; id: string }
-  | { kind: 'milestone'; title: string }
   | { kind: 'resource'; id: ResourceId }
   | { kind: 'reason'; reason: StopReason }
   /** The picks of the "parallel" strategy lit together. */
