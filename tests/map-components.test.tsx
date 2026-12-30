@@ -69,6 +69,15 @@ describe('issues that no thread works on', () => {
   });
 });
 
+describe('hidden threads', () => {
+  it('can be shown again', () => {
+    const onShowHidden = vi.fn();
+    render(<ThreadMap {...props} state={appState({ hiddenThreads: 4 })} onSelect={() => {}} onShowHidden={onShowHidden} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show 4 hidden' }));
+    expect(onShowHidden).toHaveBeenCalled();
+  });
+});
+
 describe('LaneStrip', () => {
   it('starts closed and opens into issues that can be tapped', () => {
     const onSelect = vi.fn();

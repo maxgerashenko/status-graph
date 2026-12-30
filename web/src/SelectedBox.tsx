@@ -6,9 +6,10 @@ interface SelectedProps {
   canAnswer: boolean;
   onAnswer: () => void;
   onDetails: () => void;
+  onHide: () => void;
 }
 
-function Actions({ subject, canAnswer, onAnswer }: SelectedProps) {
+function Actions({ subject, canAnswer, onAnswer, onHide }: SelectedProps) {
   const threadUrl = safeUrl(subject.thread?.url);
   return (
     <div className="actions">
@@ -17,6 +18,7 @@ function Actions({ subject, canAnswer, onAnswer }: SelectedProps) {
       {subject.link && (
         <a className="button outline" href={subject.link.url} target="_blank" rel="noreferrer">{canAnswer ? 'Issue' : subject.link.label}</a>
       )}
+      {subject.thread && <button className="button" onClick={onHide}>Hide thread</button>}
     </div>
   );
 }

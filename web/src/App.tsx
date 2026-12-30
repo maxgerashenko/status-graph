@@ -15,6 +15,7 @@ import { SideMenu, type Tab } from './SideMenu.tsx';
 import { Toasts } from './Toasts.tsx';
 import { useAnswers, type Answers } from './useAnswers.ts';
 import { useAppState } from './useAppState.ts';
+import { useHiddenThreads } from './useHiddenThreads.ts';
 import { useLeftOut } from './useLeftOut.ts';
 import { useSwipe } from './useSwipe.ts';
 
@@ -63,7 +64,8 @@ export function App({ openLogin = goToLoginPage }: { openLogin?: () => void }) {
     openLogin();
   }, [openLogin]);
   const { leftOutQuery, leftOutOf, setLeftOut } = useLeftOut();
-  const { state, unreachable, updating, reload, update, chooseProject } = useAppState(onLoginNeeded, leftOutQuery);
+  const { hiddenQuery, hide, showAllHidden } = useHiddenThreads();
+  const { state, unreachable, updating, reload, update, chooseProject } = useAppState(onLoginNeeded, leftOutQuery, hiddenQuery);
   const answers = useAnswers(useCallback(() => void reload(), [reload]), onLoginNeeded);
   const [theme, flipTheme] = useTheme();
   const [view, setView] = useState<View>('graph');
@@ -129,7 +131,15 @@ export function App({ openLogin = goToLoginPage }: { openLogin?: () => void }) {
     setAsk(null);
   };
 
+  const hideThread = () => {
+    if (!subject?.thread) return;
+    hide(subject.thread);
+    setDetailsOpen(false);
+    show(null);
+  };
+
   const selected = subject && {
+    onHide: hideThread,
     subject,
     canAnswer: askable !== null,
     onAnswer: () => { if (askable) setAsk({ kind: 'question', question: askable }); },
@@ -161,7 +171,7 @@ export function App({ openLogin = goToLoginPage }: { openLogin?: () => void }) {
               onOpen={() => { setTab('milestones'); setSideOpen(true); }} />
             <div className="main-view">
               {view === 'graph'
-                ? <GraphView state={state} selection={selection} lit={litTasks(state, selection)} onSelect={select} />
+                ? <GraphView state={state} selection={selection} lit={litTasks(state, selection)} onSelect={select} onShowHidden={showAllHidden} />
                 : <LanesScreen state={state} onSelect={select} />}
             </div>
             {!sideOpen && <SelectedBar {...selected} />}
@@ -170,7 +180,7 @@ export function App({ openLogin = goToLoginPage }: { openLogin?: () => void }) {
       )}
       {ask && !detailsOpen && <AnswerPopup ask={ask} onChoose={choose} onClose={() => setAsk(null)} />}
       {state && subject && (
-        <DetailsPanel open={detailsOpen} state={state} subject={subject} canAnswer={askable !== null} onClose={() => setDetailsOpen(false)}
+        <DetailsPanel open={detailsOpen} state={state} subject={subject} canAnswer={askable !== null} onClose={() => setDetailsOpen(false)} onHide={hideThread}
           onChoose={choose} onSelect={selectFromDetails} onLinked={() => void reload()} onLoginNeeded={onLoginNeeded} />
       )}
       <Toasts answers={answers} />

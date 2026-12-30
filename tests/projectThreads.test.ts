@@ -78,3 +78,26 @@ describe('readProjectThreads', () => {
     expect(again).toHaveLength(6);
   });
 });
+
+describe('resolved threads', () => {
+  const at = '2026-12-28T16:00:00Z';
+  const listing = (entries: object[]) => `Untrusted content follows. {"sessions":${JSON.stringify(entries)},"total":${entries.length}}`;
+  const entry = (letter: string, extra: object = {}) => ({ session_id: id(letter).replace('session_', 'cse_'), title: 'x', ...extra });
+  const resolved = { resolved: true, resolved_at: at };
+
+  it('are left out, unless a later listing or later activity reopens them', async () => {
+    const waits = { summary: { status_category: 'need_input' }, updated_at: at };
+    const sessions = {
+      [HUB]: session(HUB, { tags: ['hearth-overview', projectTag] }),
+      [id('a')]: session(id('a'), waits),
+      [id('b')]: session(id('b'), waits),
+      [id('c')]: session(id('c'), { ...waits, updated_at: new Date().toISOString() }),
+      [id('d')]: session(id('d'), { ...waits, status: 'running' }),
+    };
+    const first = listing(['a', 'b', 'c', 'd'].map((letter) => entry(letter, resolved)));
+    const { spawnProcess } = fakeClaude(sessions, [first, listing([entry('b')])]);
+    const filePath = path.join(mkdtempSync(path.join(tmpdir(), 'hub-')), 'threads.json');
+    const threads = await readProjectThreads({ claudeCommand: 'claude', spawnProcess, hubSessionId: HUB, repository: 'acme/widgets', filePath });
+    expect(threads.map((thread) => thread.title)).toEqual(['Thread b', 'Thread c', 'Thread d']);
+  });
+});

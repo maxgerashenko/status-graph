@@ -39,6 +39,7 @@ function inventedState(changes: Partial<AppState> = {}): AppState {
     }],
     mainThreads: [],
     picks,
+    hiddenThreads: 0,
     filter: { leftOut: [], needingYou: 0, withoutMilestone: 1 },
     milestones: [{ title: 'Empty', url: 'https://example.com/milestone/2', openCount: 0, closedCount: 3 }, { title: 'Garden', url: 'https://example.com/milestone/1', openCount: 2, closedCount: 2 }],
     resources: [{ id: 'lm-studio', name: 'LM Studio', known: true, users: [] }],
@@ -221,6 +222,20 @@ describe('milestone filter', () => {
     });
     await open();
     expect(screen.getByText(/No open issues to show/)).toBeTruthy();
+  });
+});
+
+describe('hiding a thread', () => {
+  const sentHidden = () => new URL(requests.filter((request) => request.url.startsWith('/api/state')).at(-1)!.url, 'http://x').searchParams.get('hidden');
+
+  it('hides the chosen thread on this device and remembers it', async () => {
+    served = inventedState({ questions: [], picks: { ...inventedState().picks, impact: [{ number: 14, lead: 'Impact 3 of 5' }] } });
+    await open();
+    await tap(button('Hide thread'));
+    expect(JSON.parse(sentHidden()!)).toEqual({ 'mac:one': served.threads[0]!.updatedAt });
+    cleanup();
+    await open();
+    expect(sentHidden()).toContain('mac:one');
   });
 });
 

@@ -11,6 +11,10 @@ import { asRecord, asText, sessionUrl, shortLine } from './safeValues.ts';
 const SESSION_ID = /\b(?:session|cse)_01[A-Za-z0-9]{22}\b/g;
 /** A thread in the cloud, and one that a project runs on a computer of its owner. */
 const THREAD_TAGS = ['hearth-thread', 'hearth-rc-child'];
+/** A resolved thread still writes for a moment; activity later than this has reopened it. */
+const REOPENED_AFTER_MS = 60 * 60_000;
+/** One thread of a thread listing: an object with no object inside. */
+const LISTED_THREAD = /\{[^{}]*"session_id"[^{}]*\}/g;
 const PAGE_SIZE = 1000;
 const MOST_PAGES = 100;
 const KEEP_QUIET_THREADS_MS = 14 * 24 * 60 * 60_000;
@@ -32,7 +36,8 @@ export async function readProjectThreads(options: ProjectThreadsOptions): Promis
     const projectTag = tagsOf(await readSession(control, hubId)).find((tag) => tag.startsWith('config:hearth-made-for-project:'));
     if (!projectTag) throw new Error('the given session is not the chat of a project');
     const known = loadIds(options.filePath);
-    for (const id of await findIds(control, hubId)) known.add(id);
+    const chat = await readChat(control, hubId);
+    for (const id of chat.ids) known.add(id);
     known.delete(hubId);
     const threads: RawThread[] = [];
     // One at a time: a long list must not flood the service.
@@ -42,7 +47,9 @@ export async function readProjectThreads(options: ProjectThreadsOptions): Promis
       const tags = tagsOf(session);
       // Other sessions that the chat happens to mention are forgotten.
       if (!THREAD_TAGS.some((tag) => tags.includes(tag)) || !tags.includes(projectTag)) known.delete(id);
-      else if (session.lifecycle_status !== 'archived') threads.push(toRawThread(id, session, options.repository));
+      else if (session.lifecycle_status !== 'archived' && !isResolved(session, chat.resolvedAt.get(id))) {
+        threads.push(toRawThread(id, session, options.repository));
+      }
     }
     saveIds(options.filePath, known);
     const oldest = Date.now() - KEEP_QUIET_THREADS_MS;
@@ -56,17 +63,50 @@ function asSessionId(id: string): string {
   return id.replace(/^cse_/, 'session_');
 }
 
-async function findIds(control: ClaudeControl, hubId: string): Promise<Set<string>> {
+/**
+ * The thread ids that the chat names, and when each was resolved according to the thread listings in it.
+ * The session itself does not say that. The transcript runs from old to new, so the newest listing wins.
+ */
+async function readChat(control: ClaudeControl, hubId: string): Promise<{ ids: Set<string>; resolvedAt: Map<string, number> }> {
   const ids = new Set<string>();
+  const resolvedAt = new Map<string, number>();
   let cursor: string | undefined;
   for (let page = 0; page < MOST_PAGES; page += 1) {
     const body = await control.ask({ subtype: 'get_cloud_session_transcript', session_id: hubId, limit: PAGE_SIZE, ...(cursor && { cursor }) });
     for (const [id] of JSON.stringify(body).matchAll(SESSION_ID)) ids.add(asSessionId(id));
+    for (const text of textsIn(body)) noteListings(text, resolvedAt);
     const next = asText(body.next_cursor);
     if (!next || next === cursor) break;
     cursor = next;
   }
-  return ids;
+  return { ids, resolvedAt };
+}
+
+function textsIn(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  return typeof value === 'object' && value !== null ? Object.values(value).flatMap(textsIn) : [];
+}
+
+function noteListings(text: string, resolvedAt: Map<string, number>): void {
+  for (const [found] of text.matchAll(LISTED_THREAD)) {
+    let listed: Record<string, unknown> | null;
+    try {
+      listed = asRecord(JSON.parse(found));
+    } catch {
+      continue;
+    }
+    const id = asText(listed?.session_id);
+    // Only a listing says how a thread stands; it always names the thread's title or state.
+    if (!id || !(asText(listed?.title) ?? asText(listed?.state))) continue;
+    const at = Date.parse(asText(listed?.resolved_at) ?? '');
+    if (listed?.resolved === true && Number.isFinite(at)) resolvedAt.set(asSessionId(id), at);
+    else resolvedAt.delete(asSessionId(id));
+  }
+}
+
+function isResolved(session: Record<string, unknown>, resolvedAt: number | undefined): boolean {
+  if (resolvedAt === undefined || session.status === 'running' || session.status === 'pending') return false;
+  return !(Date.parse(asText(session.updated_at) ?? '') > resolvedAt + REOPENED_AFTER_MS);
 }
 
 /** The row sits in a named member of the answer; it is found by what it holds. */

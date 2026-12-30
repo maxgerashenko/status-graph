@@ -95,6 +95,17 @@ describe('getState', () => {
     expect(lastInput().threads).toHaveLength(2);
   });
 
+  it('leaves out a hidden thread until it changes again', async () => {
+    build();
+    await service.update();
+    const hidden = service.getState('shop', {}, { 'mac:1': '2026-01-02T00:00:00Z' });
+    expect(hidden.threads.map(({ id }) => id)).toEqual(['picker:1']);
+    expect(hidden.hiddenThreads).toBe(1);
+    const changed = service.getState('shop', {}, { 'mac:1': '2026-01-01T00:00:00Z' });
+    expect(changed.threads).toHaveLength(2);
+    expect(changed.hiddenThreads).toBe(0);
+  });
+
   it('picks the asked project, else the first', async () => {
     build({}, 'shop', 'blog');
     expect(service.getState('blog').project.repository).toBe('someone/blog');

@@ -21,4 +21,6 @@ export interface GraphProps {
   onSelect: (selection: Selection) => void;
   /** Width in CSS pixels that the component may fill. */
   width: number;
+  /** Brings back every hidden thread. */
+  onShowHidden?: () => void;
 }
