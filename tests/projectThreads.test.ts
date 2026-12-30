@@ -14,7 +14,7 @@ const projectTag = 'config:hearth-made-for-project:chan_x';
 interface Request { subtype: string; session_id?: string; cursor?: string }
 
 /** A command line that knows the given sessions and hands out the hub's transcript in pages. */
-function fakeClaude(sessions: Record<string, object>, pages: string[]) {
+function fakeClaude(sessions: Record<string, object>, chat: string[], transcripts: Record<string, string[]> = {}) {
   const asked: Request[] = [];
   const spawnProcess = (() => {
     const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), kill: () => true });
@@ -25,6 +25,7 @@ function fakeClaude(sessions: Record<string, object>, pages: string[]) {
         let response: object;
         if (request.subtype === 'get_cloud_session') response = { status: 'ok', session: sessions[request.session_id!] };
         else {
+          const pages = transcripts[request.session_id!] ?? chat;
           const page = Number(request.cursor ?? 0);
           response = { status: 'ok', events: [{ text: pages[page] }], ...(page + 1 < pages.length && { next_cursor: String(page + 1) }) };
         }
@@ -100,5 +101,26 @@ describe('resolved threads', () => {
     const filePath = path.join(mkdtempSync(path.join(tmpdir(), 'hub-')), 'threads.json');
     const threads = await readProjectThreads({ claudeCommand: 'claude', spawnProcess, hubSessionId: HUB, repository: 'acme/widgets', filePath });
     expect(threads.map((thread) => thread.title)).toEqual(['Thread b', 'Thread c', 'Thread d']);
+  });
+});
+
+describe('a replaced project chat', () => {
+  it('is followed to the chat that the threads hear from', async () => {
+    const chat = (extra: object = {}) => ({ tags: ['hearth-overview', projectTag], ...extra });
+    const NEXT = id('N');
+    const sessions = {
+      [HUB]: session(HUB, chat({ lifecycle_status: 'archived' })),
+      [NEXT]: session(NEXT, chat()),
+      [id('x')]: session(id('x'), { tags: ['hearth-overview', 'config:hearth-made-for-project:other'] }),
+      [id('a')]: session(id('a'), { status: 'running' }),
+      [id('b')]: session(id('b'), { status: 'running' }),
+    };
+    const fake = () => fakeClaude(sessions, [], { [HUB]: [id('a')], [id('a')]: [`session="${NEXT}" ${id('x')}`], [NEXT]: [id('b')] });
+    const filePath = path.join(mkdtempSync(path.join(tmpdir(), 'hub-')), 'threads.json');
+    const options = { claudeCommand: 'claude', hubSessionId: HUB, repository: 'acme/widgets', filePath };
+    const first = await readProjectThreads({ ...options, spawnProcess: fake().spawnProcess });
+    expect(first.map((thread) => thread.title)).toEqual(['Thread a']);
+    const second = await readProjectThreads({ ...options, spawnProcess: fake().spawnProcess });
+    expect(second.map((thread) => thread.title)).toEqual(['Thread a', 'Thread b']);
   });
 });
