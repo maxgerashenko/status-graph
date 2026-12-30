@@ -45,14 +45,27 @@ describe('ThreadMap', () => {
   });
 });
 
-describe('a group of issues without threads', () => {
-  it('is not counted or drawn as threads', () => {
-    const issues = appState({ tasks: chainTasks(), mainThreads: [group('milestone:Launch', [[1, 2], [3]])] });
-    render(<ThreadMap {...props} state={issues} onSelect={() => {}} />);
-    expect(screen.getByRole('button', { name: 'milestone:Launch' }).querySelector('svg')).toBeNull();
+describe('issues that no thread works on', () => {
+  it('are left out of the thread map', () => {
+    const mixed = appState({
+      tasks: chainTasks(), threads: [thread('t1')],
+      mainThreads: [
+        group('main:3', [], { issueNumber: 3, title: 'Big goal', rows: [
+          { id: 'worked', threadId: 't1', title: 'Helper', issueNumbers: [1] },
+          { id: 'idle', threadId: null, title: 'Idle row', issueNumbers: [2, 3] },
+        ] }),
+        group('milestone:Launch', [[4]]),
+      ],
+    });
+    render(<ThreadMap {...props} state={mixed} onSelect={() => {}} />);
+    expect(screen.queryByRole('button', { name: /Idle row|#2 |#4 |milestone:Launch/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Close all' }));
-    expect(screen.getByText('3 issues')).toBeTruthy();
-    expect(screen.queryByText(/threads?, 3 issues/)).toBeNull();
+    expect(screen.getByText('1 thread, 1 issue')).toBeTruthy();
+  });
+
+  it('leaves a hint when no thread is open', () => {
+    render(<ThreadMap {...props} state={appState({ tasks: chainTasks(), mainThreads: [group('milestone:Launch', [[4]])] })} onSelect={() => {}} />);
+    expect(screen.getByText('No open threads.')).toBeTruthy();
   });
 });
 

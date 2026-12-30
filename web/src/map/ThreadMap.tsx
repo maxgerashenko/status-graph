@@ -11,7 +11,8 @@ import './map.css';
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 export function ThreadMap(props: GraphProps) {
-  const { state, selection, lit, width } = props;
+  const { selection, lit, width } = props;
+  const state = { ...props.state, mainThreads: withThreadRowsOnly(props.state.mainThreads) };
   const [shown, setShown] = useState(true);
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const layout = layoutThreadMap(state, closed, width, selection, lit);
@@ -40,7 +41,7 @@ export function ThreadMap(props: GraphProps) {
       <ReasonFilters {...props} />
       {shown && (
         <div className="mapScroll">
-          {state.mainThreads.length === 0 && <p className="mapEmpty">Nothing to show yet.</p>}
+          {state.mainThreads.length === 0 && <p className="mapEmpty">No open threads.</p>}
           <div className="mapCanvas" style={{ height: layout.height, width }}>
             <Wires wires={layout.wires} width={width} height={layout.height} />
             {layout.groups.map((group) => (
@@ -104,8 +105,12 @@ function ReasonFilters({ state, selection, onSelect }: GraphProps) {
   );
 }
 
-/** Rows without a thread are only issues. */
-const threadCount = (main: MainThread) => new Set(main.rows.flatMap((row) => row.threadId ?? [])).size;
+/** The map shows open threads only: issues that no thread works on stay in the lanes. */
+function withThreadRowsOnly(mainThreads: MainThread[]): MainThread[] {
+  return mainThreads
+    .map((main) => ({ ...main, rows: main.rows.filter((row) => row.threadId !== null) }))
+    .filter((main) => main.rows.length > 0);
+}
 
 /** The resources a set of users holds or waits for, one mark each. */
 function marksOf(resources: Resource[], isMine: (threadId: string | null, issueNumbers: number[]) => boolean) {
@@ -133,7 +138,7 @@ function Group({ group, layout, onFold, state, selection, lit, onSelect }: Group
         chosen={chosen} style={{ left: columns.mainX, top: y - 14, width: columns.mainWidth }} />
       {closed && (
         <div className="mapDots" style={{ left: columns.subX, top: y - 14, width: layout.columns.chipX + columns.count * (columns.chipWidth + 8) - columns.subX }}>
-          <span>{[threadCount(main) > 0 && plural(threadCount(main), 'thread'), plural(dots.length, 'issue')].filter(Boolean).join(', ')}</span>
+          <span>{plural(new Set(main.rows.map((row) => row.threadId)).size, 'thread')}, {plural(dots.length, 'issue')}</span>
           {dots.map((isLit, index) => <i key={index} className={isLit ? 'mapDot isLit' : 'mapDot'} />)}
         </div>
       )}
@@ -151,7 +156,7 @@ function MainButton({ main, state, onSelect, look, chosen, style }: MainButtonPr
   return (
     <button type="button" className={`mapThread isMain ${look}`} style={style} title={main.title} aria-pressed={chosen}
       onClick={() => onSelect({ kind: 'main', id: main.id })}>
-      {threadCount(main) > 0 && <Bubble />}
+      <Bubble />
       <span className="mapCut">{main.title}</span>
       {suffix && <span>{suffix}</span>}
       {marks.map((mark) => <ResourceMark key={mark.id} id={mark.id} waits={false} size={13} />)}
