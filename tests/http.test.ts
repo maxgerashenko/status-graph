@@ -163,7 +163,7 @@ describe('api', () => {
   it('passes the routes to the state', async () => {
     const signedIn = { cookie: await cookie() };
     expect(JSON.parse((await send('GET', '/api/state?project=shop', signedIn)).body)).toEqual({ tasks: [] });
-    expect(state.getState).toHaveBeenCalledWith('shop');
+    expect(state.getState).toHaveBeenCalledWith('shop', undefined);
     expect(JSON.parse((await send('GET', '/api/details?project=shop&number=7', signedIn)).body)).toEqual({ number: 7, updates: [] });
     expect((await send('GET', '/api/details?project=shop&number=x', signedIn)).status).toBe(400);
     expect((await post('/api/update', {})).status).toBe(200);

@@ -43,8 +43,6 @@ export function litTasks(state: AppState, selection: Selection | null): Set<numb
       const main = state.mainThreads.find((each) => each.id === selection.id);
       return only(main?.rows.flatMap((row) => row.issueNumbers) ?? []);
     }
-    case 'milestone':
-      return matching((task) => task.milestone === selection.title);
     case 'reason':
       return matching((task) => task.reason === selection.reason);
     case 'resource':

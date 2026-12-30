@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { AppState, Question, Strategy } from '../../shared/types.ts';
+import { NO_MILESTONE_KEY, type AppState, type Question, type Strategy } from '../../shared/types.ts';
 import { AnswerPopup, type Ask } from './AnswerPopup.tsx';
 import { describeSelection, type Subject } from './describeSelection.ts';
 import { DetailsPanel } from './DetailsPanel.tsx';
@@ -7,6 +7,7 @@ import { GraphView } from './GraphView.tsx';
 import { Header, type Theme, type View } from './Header.tsx';
 import { LanesScreen } from './LanesScreen.tsx';
 import { litTasks } from './map/lit.ts';
+import { LeftOutLine } from './Milestones.tsx';
 import { Notices } from './Notices.tsx';
 import type { Selection } from './props.ts';
 import { SelectedBar, SelectedBox } from './SelectedBox.tsx';
@@ -14,6 +15,7 @@ import { SideMenu, type Tab } from './SideMenu.tsx';
 import { Toasts } from './Toasts.tsx';
 import { useAnswers, type Answers } from './useAnswers.ts';
 import { useAppState } from './useAppState.ts';
+import { useLeftOut } from './useLeftOut.ts';
 import { useSwipe } from './useSwipe.ts';
 
 const THEME_KEY = 'status-graph-theme';
@@ -60,7 +62,8 @@ export function App({ openLogin = goToLoginPage }: { openLogin?: () => void }) {
     setLoggedOut(true);
     openLogin();
   }, [openLogin]);
-  const { state, unreachable, updating, reload, update, chooseProject } = useAppState(onLoginNeeded);
+  const { leftOutQuery, leftOutOf, setLeftOut } = useLeftOut();
+  const { state, unreachable, updating, reload, update, chooseProject } = useAppState(onLoginNeeded, leftOutQuery);
   const answers = useAnswers(useCallback(() => void reload(), [reload]), onLoginNeeded);
   const [theme, flipTheme] = useTheme();
   const [view, setView] = useState<View>('graph');
@@ -78,7 +81,11 @@ export function App({ openLogin = goToLoginPage }: { openLogin?: () => void }) {
     return <div className="full-page"><p>Enter your passcode again.</p><a className="button solid" href="/login">Log in</a></div>;
   }
 
-  const selection = state ? chosen ?? strategySelection(state, strategy) : null;
+  const leftOut = state ? leftOutOf(state.project.id) : [];
+  const changeLeftOut = (next: string[]) => { if (state) setLeftOut(state.project.id, next); };
+  // What was chosen may have been left out since; then the strategy's pick stands in.
+  const selection = !state ? null
+    : chosen && describeSelection(state, chosen).title !== 'Nothing chosen' ? chosen : strategySelection(state, strategy);
   const subject = state ? describeSelection(state, selection) : null;
   const askable = subject ? openQuestion(subject, answers) : null;
 
@@ -104,10 +111,12 @@ export function App({ openLogin = goToLoginPage }: { openLogin?: () => void }) {
     setStrategy(next);
     if (state) show(strategySelection(state, next));
   };
-  const chooseTab = (next: Tab) => {
-    setTab(next);
-    const milestone = state?.milestones[0];
-    if (next === 'milestones' && milestone && chosen?.kind !== 'milestone') show({ kind: 'milestone', title: milestone.title });
+  /** A tap in the details may name an issue that is left out: its milestone is included again. */
+  const selectFromDetails = (next: Selection) => {
+    const hidden = next.kind === 'task' ? state?.filter.leftOut.find((task) => task.number === next.number) : undefined;
+    if (!hidden) return select(next);
+    changeLeftOut(leftOut.filter((title) => title !== (hidden.milestone ?? NO_MILESTONE_KEY)));
+    show(next);
   };
   const changeProject = (id: string) => {
     show(null);
@@ -142,11 +151,14 @@ export function App({ openLogin = goToLoginPage }: { openLogin?: () => void }) {
         <div className="columns">
           {sideOpen && (
             <aside className="side">
-              <SideMenu state={state} tab={tab} strategy={strategy} selection={selection} onTab={chooseTab} onStrategy={chooseStrategy} onSelect={select} />
+              <SideMenu state={state} tab={tab} strategy={strategy} selection={selection} onTab={setTab} onStrategy={chooseStrategy} onSelect={select}
+                leftOut={leftOut} onLeftOut={changeLeftOut} />
               <SelectedBox {...selected} />
             </aside>
           )}
           <main>
+            <LeftOutLine state={state} leftOut={leftOut} onShowAll={() => changeLeftOut([])}
+              onOpen={() => { setTab('milestones'); setSideOpen(true); }} />
             <div className="main-view">
               {view === 'graph'
                 ? <GraphView state={state} selection={selection} lit={litTasks(state, selection)} onSelect={select} />
@@ -159,7 +171,7 @@ export function App({ openLogin = goToLoginPage }: { openLogin?: () => void }) {
       {ask && !detailsOpen && <AnswerPopup ask={ask} onChoose={choose} onClose={() => setAsk(null)} />}
       {state && subject && (
         <DetailsPanel open={detailsOpen} state={state} subject={subject} canAnswer={askable !== null} onClose={() => setDetailsOpen(false)}
-          onChoose={choose} onSelect={select} onLinked={() => void reload()} onLoginNeeded={onLoginNeeded} />
+          onChoose={choose} onSelect={selectFromDetails} onLinked={() => void reload()} onLoginNeeded={onLoginNeeded} />
       )}
       <Toasts answers={answers} />
     </div>

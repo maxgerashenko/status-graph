@@ -17,8 +17,12 @@ function post<Answer>(url: string, body: unknown): Promise<Answer> {
   return requestJson<Answer>(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 }
 
-export function fetchState(projectId: string | null): Promise<AppState> {
-  return requestJson<AppState>(projectId ? `/api/state?project=${encodeURIComponent(projectId)}` : '/api/state');
+/** `leftOut` is the left-out milestones by project as JSON, or '' for none. */
+export function fetchState(projectId: string | null, leftOut: string): Promise<AppState> {
+  const query = new URLSearchParams();
+  if (projectId) query.set('project', projectId);
+  if (leftOut) query.set('leftOut', leftOut);
+  return requestJson<AppState>(query.size > 0 ? `/api/state?${query}` : '/api/state');
 }
 
 export function requestUpdate(): Promise<ActionResult> {

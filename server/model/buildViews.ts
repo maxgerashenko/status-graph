@@ -1,4 +1,4 @@
-import type { Task, TaskView, Thread } from '../../shared/types.ts';
+import { NO_MILESTONE_KEY, type Task, type TaskView, type Thread } from '../../shared/types.ts';
 import type { ModelInput, ModelViews } from '../interfaces.ts';
 import { buildGraph, type TaskGraph } from './graph.ts';
 import { buildMainThreads } from './mainThreads.ts';
@@ -12,7 +12,13 @@ export function buildViews(input: ModelInput): ModelViews {
     for (const number of new Set(thread.issueNumbers)) threadsByIssue.set(number, [...(threadsByIssue.get(number) ?? []), thread]);
   }
   const threadsOf = (number: number) => threadsByIssue.get(number) ?? [];
-  const tasks = input.tasks.map((task) => viewOf(task, graph, threadsOf(task.number), input));
+  const all = input.tasks.map((task) => viewOf(task, graph, threadsOf(task.number), input));
+  // Views are made from every task first, so that a left-out blocker still blocks.
+  const isLeftOut = (task: { milestone: string | null }) => input.leftOut?.has(task.milestone ?? NO_MILESTONE_KEY) ?? false;
+  const tasks = all.filter((task) => !isLeftOut(task));
+  const leftOut = all.filter(isLeftOut);
+  const hidden = new Set(leftOut.map((task) => task.number));
+  const threads = input.threads.filter((thread) => keepsSome(thread.issueNumbers, hidden));
 
   const picks = buildPicks({
     ready: tasks.filter((task) => task.blockedBy.length === 0 && !input.scores.get(task.number)?.notYet),
@@ -21,7 +27,23 @@ export function buildViews(input: ModelInput): ModelViews {
     resourcesNeeded: (task) => resourceUses(task.number, threadsOf(task.number), input).map((use) => use.id),
   });
 
-  return { tasks, mainThreads: buildMainThreads(graph, input.threads, input.threadLinks), picks };
+  const shownGraph = hidden.size === 0 ? graph : buildGraph(input.tasks.filter((task) => !hidden.has(task.number)));
+  return {
+    tasks,
+    threads,
+    mainThreads: buildMainThreads(shownGraph, threads, input.threadLinks),
+    picks,
+    filter: {
+      leftOut: leftOut.map(({ number, title, milestone }) => ({ number, title, milestone })),
+      needingYou: leftOut.filter((task) => task.reason === 'decision').length,
+      withoutMilestone: all.filter((task) => task.milestone === null).length,
+    },
+  };
+}
+
+/** Whether something that belongs to these issues stays: it has none, or one of them is included. */
+export function keepsSome(issueNumbers: number[], leftOut: Set<number>): boolean {
+  return issueNumbers.length === 0 || issueNumbers.some((number) => !leftOut.has(number));
 }
 
 function viewOf(task: Task, graph: TaskGraph, threads: Thread[], input: ModelInput): TaskView {

@@ -129,8 +129,8 @@ export function layoutThreadMap(
 
 /** Lines between groups would clutter the picture, so they show only on a lit path. */
 function blockerWires(state: AppState, spots: Map<number, Spot>, selection: Selection | null, lit: Set<number>): Wire[] {
-  // A milestone or a reason lights a set of issues, not a path.
-  const showsPath = selection?.kind !== 'milestone' && selection?.kind !== 'reason';
+  // A reason lights a set of issues, not a path.
+  const showsPath = selection?.kind !== 'reason';
   return state.tasks.flatMap((task) => task.blockedBy.flatMap((blocker): Wire[] => {
     const from = spots.get(blocker);
     const to = spots.get(task.number);

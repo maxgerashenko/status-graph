@@ -91,7 +91,7 @@ function TaskButtons({ state, numbers, onSelect }: { state: AppState; numbers: n
     <>
       {numbers.map((number) => (
         <button key={number} className="task-line" onClick={() => onSelect({ kind: 'task', number })}>
-          <b>#{number}</b><span className="clip">{findTask(state, number)?.title}</span>
+          <b>#{number}</b><span className="clip">{(findTask(state, number) ?? state.filter.leftOut.find((task) => task.number === number))?.title}</span>
         </button>
       ))}
     </>

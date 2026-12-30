@@ -5,6 +5,7 @@ import type {
   TaskDetails, Thread, Update,
 } from '../shared/types.ts';
 import type { GitHubSnapshot, MacThreadStore, ModelInput, ModelViews, ScoreStore, StateSource } from './interfaces.ts';
+import { keepsSome } from './model/buildViews.ts';
 import { writePrivateFile } from './secrets.ts';
 import { SourceReading } from './sourceReading.ts';
 
@@ -94,7 +95,7 @@ export class StateService implements StateSource {
     this.timers = [];
   }
 
-  getState(projectId?: string): AppState {
+  getState(projectId?: string, leftOut: Record<string, string[]> = {}): AppState {
     this.noteSomeoneIsLooking();
     const { config, scores, macThreads, buildViews, buildQuestions } = this.options;
     const sources = this.sourcesByProject.get(projectId ?? '') ?? this.sourcesByProject.values().next().value;
@@ -111,17 +112,20 @@ export class StateService implements StateSource {
       scores: scores.current(tasks),
       login: config.githubLogin ?? login,
       threadLinks: Object.fromEntries(this.threadLinks),
+      leftOut: new Set(leftOut[project.id]),
     });
+    const hidden = new Set(views.filter.leftOut.map((task) => task.number));
     return {
       project: { id: project.id, name: project.name, repository: project.repository },
       projects: config.projects.map(({ id, name }) => ({ id, name })),
       checkedAt: this.checkedAt,
       checking: this.runningUpdate !== null,
       ...views,
-      threads,
-      milestones,
-      resources: currentResources,
-      questions,
+      milestones: milestones.map((milestone) =>
+        ({ ...milestone, openCount: tasks.filter((task) => task.milestone === milestone.title).length })),
+      resources: currentResources.map((resource) =>
+        ({ ...resource, users: resource.users.filter((user) => keepsSome(user.issueNumbers, hidden)) })),
+      questions: questions.filter((question) => keepsSome(question.issueNumbers, hidden)),
       sources: [
         gitHub.status(), macThreads.status(), pickerRuns.status(), this.cloudThreads.status(), scores.status(), resources.status(),
       ],

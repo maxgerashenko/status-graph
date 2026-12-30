@@ -52,7 +52,7 @@ function build(more: Partial<StateServiceOptions> = {}, ...projectIds: string[])
     matchThreads: (threads) => threads.map(({ statedIssueNumbers, repository: _repository, cwd: _cwd, ...thread }): Thread => ({ ...thread, issueNumbers: statedIssueNumbers })),
     readResources: vi.fn(async () => [{ id: 'merge' as const, name: 'Merge', known: true, users: [] }]),
     scores: { current: () => new Map(), refresh: vi.fn(async () => {}), status: () => status('scores') },
-    buildViews: vi.fn((_input: ModelInput) => ({ tasks: [], mainThreads: [], picks: { easy: [], impact: [], parallel: [], unblocks: [], blocker: [] } })),
+    buildViews: vi.fn((input: ModelInput) => ({ tasks: [], threads: input.threads, mainThreads: [], filter: { leftOut: [], needingYou: 0, withoutMilestone: 0 }, picks: { easy: [], impact: [], parallel: [], unblocks: [], blocker: [] } })),
     threadLinksPath: linksPath,
     logProblem: vi.fn(),
     ...more,

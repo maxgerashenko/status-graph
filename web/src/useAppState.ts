@@ -15,7 +15,7 @@ export interface LoadedState {
   chooseProject: (id: string) => void;
 }
 
-export function useAppState(onLoginNeeded: () => void): LoadedState {
+export function useAppState(onLoginNeeded: () => void, leftOut = ''): LoadedState {
   const [state, setState] = useState<AppState | null>(null);
   const [unreachable, setUnreachable] = useState(false);
   const [updating, setUpdating] = useState(false);
@@ -31,14 +31,14 @@ export function useAppState(onLoginNeeded: () => void): LoadedState {
   const reload = useCallback(async () => {
     const thisRead = ++newestRead.current;
     try {
-      const fresh = await fetchState(projectId);
+      const fresh = await fetchState(projectId, leftOut);
       if (thisRead !== newestRead.current) return;
       setState(fresh);
       setUnreachable(false);
     } catch (error) {
       if (thisRead === newestRead.current) reportFailure(error);
     }
-  }, [projectId, reportFailure]);
+  }, [projectId, leftOut, reportFailure]);
 
   const update = useCallback(async () => {
     setUpdating(true);

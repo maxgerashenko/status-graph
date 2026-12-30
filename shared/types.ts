@@ -209,6 +209,19 @@ export interface SourceStatus {
   problem: string | null;
 }
 
+/** What leaving milestones out did. The other lists of `AppState` hold only what is included. */
+export interface MilestoneFilter {
+  /** Open issues that are left out. */
+  leftOut: { number: number; title: string; milestone: string | null }[];
+  /** How many of those need a decision. */
+  needingYou: number;
+  /** Open issues in no milestone, left out or not. */
+  withoutMilestone: number;
+}
+
+/** Stands for "no milestone" where milestone titles are listed; GitHub allows no empty title. */
+export const NO_MILESTONE_KEY = '';
+
 /** What GET /api/state answers. */
 export interface AppState {
   project: { id: string; name: string; repository: string };
@@ -222,6 +235,7 @@ export interface AppState {
   mainThreads: MainThread[];
   picks: Record<Strategy, Pick[]>;
   milestones: Milestone[];
+  filter: MilestoneFilter;
   resources: Resource[];
   questions: Question[];
   sources: SourceStatus[];
