@@ -47,6 +47,8 @@ The page is not encrypted, so use it on your home Wi-Fi only.
 
 ## Threads of a claude.ai project
 
+The page lists only open threads, those waiting for you or working.
+
 claude.ai leaves project threads out of the session list. To show them, ask in the project chat
 "What is your Claude Code session id?" and run on the Mac:
 

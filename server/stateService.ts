@@ -102,7 +102,8 @@ export class StateService implements StateSource {
     if (!sources) throw new Error('The settings name no project.');
     const { project, gitHub, pickerRuns, resources } = sources;
     const { tasks, pullRequests, milestones, login } = gitHubData(sources);
-    const threads = this.threadsOf(sources);
+    // Only open threads are listed: a finished or stopped one needs no managing.
+    const threads = this.threadsOf(sources).filter((thread) => thread.state === 'needs-you' || thread.state === 'working');
     const questions = buildQuestions(tasks, pullRequests)
       .filter((question) => !this.sentMerges.has(mergeKey(project.id, question.fingerprint)));
     const currentResources = resources.lastGood() ?? [];

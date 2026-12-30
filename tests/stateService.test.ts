@@ -87,6 +87,14 @@ describe('getState', () => {
     expect(lastInput().tasks).toHaveLength(2);
   });
 
+  it('lists only open threads: those waiting for you or working', async () => {
+    const list = () => (['needs-you', 'working', 'finished', 'stopped'] as const).map((state) => ({ ...rawThread(state), state }));
+    const { lastInput } = build({ macThreads: { receiveHook: vi.fn(), list, status: () => status('mac-threads') }, readPickerRuns: vi.fn(async () => []) });
+    await service.update();
+    expect(service.getState().threads.map(({ id }) => id)).toEqual(['needs-you', 'working']);
+    expect(lastInput().threads).toHaveLength(2);
+  });
+
   it('picks the asked project, else the first', async () => {
     build({}, 'shop', 'blog');
     expect(service.getState('blog').project.repository).toBe('someone/blog');
