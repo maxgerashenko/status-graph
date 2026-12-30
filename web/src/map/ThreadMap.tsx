@@ -104,6 +104,9 @@ function ReasonFilters({ state, selection, onSelect }: GraphProps) {
   );
 }
 
+/** Rows without a thread are only issues. */
+const threadCount = (main: MainThread) => new Set(main.rows.flatMap((row) => row.threadId ?? [])).size;
+
 /** The resources a set of users holds or waits for, one mark each. */
 function marksOf(resources: Resource[], isMine: (threadId: string | null, issueNumbers: number[]) => boolean) {
   return resources.flatMap((resource) => {
@@ -130,7 +133,7 @@ function Group({ group, layout, onFold, state, selection, lit, onSelect }: Group
         chosen={chosen} style={{ left: columns.mainX, top: y - 14, width: columns.mainWidth }} />
       {closed && (
         <div className="mapDots" style={{ left: columns.subX, top: y - 14, width: layout.columns.chipX + columns.count * (columns.chipWidth + 8) - columns.subX }}>
-          <span>{plural(main.rows.length, 'thread')}, {plural(dots.length, 'issue')}</span>
+          <span>{[threadCount(main) > 0 && plural(threadCount(main), 'thread'), plural(dots.length, 'issue')].filter(Boolean).join(', ')}</span>
           {dots.map((isLit, index) => <i key={index} className={isLit ? 'mapDot isLit' : 'mapDot'} />)}
         </div>
       )}
@@ -148,7 +151,7 @@ function MainButton({ main, state, onSelect, look, chosen, style }: MainButtonPr
   return (
     <button type="button" className={`mapThread isMain ${look}`} style={style} title={main.title} aria-pressed={chosen}
       onClick={() => onSelect({ kind: 'main', id: main.id })}>
-      <Bubble />
+      {threadCount(main) > 0 && <Bubble />}
       <span className="mapCut">{main.title}</span>
       {suffix && <span>{suffix}</span>}
       {marks.map((mark) => <ResourceMark key={mark.id} id={mark.id} waits={false} size={13} />)}

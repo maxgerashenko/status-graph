@@ -45,6 +45,17 @@ describe('ThreadMap', () => {
   });
 });
 
+describe('a group of issues without threads', () => {
+  it('is not counted or drawn as threads', () => {
+    const issues = appState({ tasks: chainTasks(), mainThreads: [group('milestone:Launch', [[1, 2], [3]])] });
+    render(<ThreadMap {...props} state={issues} onSelect={() => {}} />);
+    expect(screen.getByRole('button', { name: 'milestone:Launch' }).querySelector('svg')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Close all' }));
+    expect(screen.getByText('3 issues')).toBeTruthy();
+    expect(screen.queryByText(/threads?, 3 issues/)).toBeNull();
+  });
+});
+
 describe('LaneStrip', () => {
   it('starts closed and opens into issues that can be tapped', () => {
     const onSelect = vi.fn();

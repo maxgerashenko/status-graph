@@ -125,7 +125,10 @@ function describeMain(state: AppState, id: string): Subject {
   const main = state.mainThreads.find((candidate) => candidate.id === id);
   if (!main) return EMPTY;
   if (main.issueNumber !== null) return describeTask(state, main.issueNumber);
-  return { ...EMPTY, title: main.title, why: plural(main.rows.length, 'thread') + ' here.', next: 'Tap one of its threads.' };
+  const threads = new Set(main.rows.flatMap((row) => row.threadId ?? [])).size;
+  if (threads > 0) return { ...EMPTY, title: main.title, why: plural(threads, 'thread') + ' here.', next: 'Tap one of its threads.' };
+  const issues = main.rows.flatMap((row) => row.issueNumbers).length;
+  return { ...EMPTY, title: main.title, why: plural(issues, 'issue') + ' here, with no thread.', next: 'Tap one of its issues.' };
 }
 
 export const USER_STATES = { working: 'Working', waiting: 'Waiting', 'waits-for-you': 'Waits for you' } as const;
