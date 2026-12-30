@@ -93,8 +93,9 @@ describe('resolved threads', () => {
       [id('b')]: session(id('b'), waits),
       [id('c')]: session(id('c'), { ...waits, updated_at: new Date().toISOString() }),
       [id('d')]: session(id('d'), { ...waits, status: 'running' }),
+      [id('e')]: session(id('e'), { ...waits, updated_at: new Date().toISOString(), last_event_at: '2026-12-28T17:15:00Z' }),
     };
-    const first = listing(['a', 'b', 'c', 'd'].map((letter) => entry(letter, resolved)));
+    const first = listing(['a', 'b', 'c', 'd', 'e'].map((letter) => entry(letter, resolved)));
     const { spawnProcess } = fakeClaude(sessions, [first, listing([entry('b')])]);
     const filePath = path.join(mkdtempSync(path.join(tmpdir(), 'hub-')), 'threads.json');
     const threads = await readProjectThreads({ claudeCommand: 'claude', spawnProcess, hubSessionId: HUB, repository: 'acme/widgets', filePath });

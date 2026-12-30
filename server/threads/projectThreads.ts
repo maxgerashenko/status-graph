@@ -12,7 +12,7 @@ const SESSION_ID = /\b(?:session|cse)_01[A-Za-z0-9]{22}\b/g;
 /** A thread in the cloud, and one that a project runs on a computer of its owner. */
 const THREAD_TAGS = ['hearth-thread', 'hearth-rc-child'];
 /** A resolved thread still writes for a moment; activity later than this has reopened it. */
-const REOPENED_AFTER_MS = 60 * 60_000;
+const REOPENED_AFTER_MS = 2 * 60 * 60_000;
 /** One thread of a thread listing: an object with no object inside. */
 const LISTED_THREAD = /\{[^{}]*"session_id"[^{}]*\}/g;
 const PAGE_SIZE = 1000;
@@ -106,7 +106,9 @@ function noteListings(text: string, resolvedAt: Map<string, number>): void {
 
 function isResolved(session: Record<string, unknown>, resolvedAt: number | undefined): boolean {
   if (resolvedAt === undefined || session.status === 'running' || session.status === 'pending') return false;
-  return !(Date.parse(asText(session.updated_at) ?? '') > resolvedAt + REOPENED_AFTER_MS);
+  // `updated_at` also moves when nothing happens in the thread, so the last event counts where there is one.
+  const lastActive = Date.parse(asText(session.last_event_at) ?? asText(session.updated_at) ?? '');
+  return !(lastActive > resolvedAt + REOPENED_AFTER_MS);
 }
 
 /** The row sits in a named member of the answer; it is found by what it holds. */
