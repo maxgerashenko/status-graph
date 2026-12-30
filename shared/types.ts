@@ -236,6 +236,8 @@ export interface AppState {
   picks: Record<Strategy, Pick[]>;
   milestones: Milestone[];
   filter: MilestoneFilter;
+  /** Open threads that the person hid and that have not changed since. */
+  hiddenThreads: number;
   resources: Resource[];
   questions: Question[];
   sources: SourceStatus[];

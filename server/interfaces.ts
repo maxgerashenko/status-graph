@@ -83,7 +83,8 @@ export type ModelViews = Pick<AppState, 'tasks' | 'threads' | 'mainThreads' | 'p
 //   export class StateService implements StateSource
 export interface StateSource {
   /** `leftOut` holds the left-out milestone titles by project id. */
-  getState(projectId?: string, leftOut?: Record<string, string[]>): AppState;
+  /** `hidden` holds, by thread id, the `updatedAt` a thread had when it was hidden. */
+  getState(projectId?: string, leftOut?: Record<string, string[]>, hidden?: Record<string, string>): AppState;
   /** Checks every source again. A call during a running check joins it. */
   update(): Promise<void>;
   receiveHook(payload: unknown): void;

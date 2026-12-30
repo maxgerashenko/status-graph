@@ -17,11 +17,12 @@ function post<Answer>(url: string, body: unknown): Promise<Answer> {
   return requestJson<Answer>(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 }
 
-/** `leftOut` is the left-out milestones by project as JSON, or '' for none. */
-export function fetchState(projectId: string | null, leftOut: string): Promise<AppState> {
+/** `leftOut` is the left-out milestones by project and `hidden` the hidden threads, as JSON or '' for none. */
+export function fetchState(projectId: string | null, leftOut: string, hidden: string): Promise<AppState> {
   const query = new URLSearchParams();
   if (projectId) query.set('project', projectId);
   if (leftOut) query.set('leftOut', leftOut);
+  if (hidden) query.set('hidden', hidden);
   return requestJson<AppState>(query.size > 0 ? `/api/state?${query}` : '/api/state');
 }
 

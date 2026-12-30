@@ -36,6 +36,9 @@ export function ThreadMap(props: GraphProps) {
           <Chevron open={shown} />{plural(state.threads.length, 'thread')}
         </button>
         <button type="button" className="mapLink" onClick={toggleAll}>{allOpen ? 'Close all' : 'Open all'}</button>
+        {state.hiddenThreads > 0 && (
+          <button type="button" className="mapLink" onClick={props.onShowHidden}>Show {state.hiddenThreads} hidden</button>
+        )}
         <ResourceFilters {...props} />
       </div>
       <ReasonFilters {...props} />

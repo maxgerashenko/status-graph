@@ -14,6 +14,7 @@ interface DetailsProps {
   /** False while an answer to its question is already on the way. */
   canAnswer: boolean;
   onClose: () => void;
+  onHide: () => void;
   onChoose: (question: Question, optionLabel: string) => void;
   onSelect: (selection: Selection) => void;
   onLinked: () => void;
@@ -139,10 +140,11 @@ export function DetailsPanel(props: DetailsProps) {
               <section><h3>Then these can go on</h3><TaskButtons state={state} numbers={task.blocks} onSelect={onSelect} /></section>
             )}
           </div>
-          {(threadUrl || subject.link) && (
+          {(thread || subject.link) && (
             <div className="details-foot actions">
               {threadUrl && <a className="button solid" href={threadUrl} target="_blank" rel="noreferrer">Open thread</a>}
               {subject.link && <a className="button outline" href={subject.link.url} target="_blank" rel="noreferrer">{subject.link.label}</a>}
+              {thread && <button className="button" onClick={props.onHide}>Hide thread</button>}
             </div>
           )}
         </>

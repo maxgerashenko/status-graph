@@ -95,7 +95,7 @@ export class StateService implements StateSource {
     this.timers = [];
   }
 
-  getState(projectId?: string, leftOut: Record<string, string[]> = {}): AppState {
+  getState(projectId?: string, leftOut: Record<string, string[]> = {}, hiddenThreads: Record<string, string> = {}): AppState {
     this.noteSomeoneIsLooking();
     const { config, scores, macThreads, buildViews, buildQuestions } = this.options;
     const sources = this.sourcesByProject.get(projectId ?? '') ?? this.sourcesByProject.values().next().value;
@@ -103,7 +103,9 @@ export class StateService implements StateSource {
     const { project, gitHub, pickerRuns, resources } = sources;
     const { tasks, pullRequests, milestones, login } = gitHubData(sources);
     // Only open threads are listed: a finished or stopped one needs no managing.
-    const threads = this.threadsOf(sources).filter((thread) => thread.state === 'needs-you' || thread.state === 'working');
+    const open = this.threadsOf(sources).filter((thread) => thread.state === 'needs-you' || thread.state === 'working');
+    // A hidden thread stays away until it changes again.
+    const threads = open.filter((thread) => !(Date.parse(thread.updatedAt) <= Date.parse(hiddenThreads[thread.id] ?? '')));
     const questions = buildQuestions(tasks, pullRequests)
       .filter((question) => !this.sentMerges.has(mergeKey(project.id, question.fingerprint)));
     const currentResources = resources.lastGood() ?? [];
@@ -122,6 +124,7 @@ export class StateService implements StateSource {
       checkedAt: this.checkedAt,
       checking: this.runningUpdate !== null,
       ...views,
+      hiddenThreads: open.length - threads.length,
       milestones: milestones.map((milestone) =>
         ({ ...milestone, openCount: tasks.filter((task) => task.milestone === milestone.title).length })),
       resources: currentResources.map((resource) =>
