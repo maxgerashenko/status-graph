@@ -16,6 +16,8 @@ const REOPENED_AFTER_MS = 2 * 60 * 60_000;
 /** One thread of a thread listing: an object with no object inside. */
 const LISTED_THREAD = /\{[^{}]*"session_id"[^{}]*\}/g;
 const PAGE_SIZE = 1000;
+/** How many threads are asked who sends to them, when the chat has been replaced. */
+const THREADS_ASKED_FOR_NEW_CHAT = 5;
 const MOST_PAGES = 100;
 const KEEP_QUIET_THREADS_MS = 14 * 24 * 60 * 60_000;
 /** How the last turn ended, when it leaves something for the owner to do. */
@@ -31,15 +33,18 @@ export interface ProjectThreadsOptions extends ControlOptions {
 
 export async function readProjectThreads(options: ProjectThreadsOptions): Promise<RawThread[]> {
   const control = openClaudeControl(options);
+  const chatsPath = `${options.filePath}.chats`;
   try {
     const hubId = asSessionId(options.hubSessionId);
     const projectTag = tagsOf(await readSession(control, hubId)).find((tag) => tag.startsWith('config:hearth-made-for-project:'));
     if (!projectTag) throw new Error('the given session is not the chat of a project');
+    // The configured chat and the ones that replaced it, oldest first, so that the newest listing wins.
+    const chats = [...new Set([hubId, ...loadIds(chatsPath)])];
     const known = loadIds(options.filePath);
-    const chat = await readChat(control, hubId);
-    for (const id of chat.ids) known.add(id);
-    known.delete(hubId);
-    const threads: RawThread[] = [];
+    const resolvedAt = new Map<string, number>();
+    for (const chat of chats) for (const id of await readChat(control, chat, resolvedAt)) known.add(id);
+    chats.forEach((chat) => known.delete(chat));
+    const sessions = new Map<string, Record<string, unknown>>();
     // One at a time: a long list must not flood the service.
     for (const id of [...known]) {
       const session = await readSession(control, id).catch(() => null);
@@ -47,11 +52,14 @@ export async function readProjectThreads(options: ProjectThreadsOptions): Promis
       const tags = tagsOf(session);
       // Other sessions that the chat happens to mention are forgotten.
       if (!THREAD_TAGS.some((tag) => tags.includes(tag)) || !tags.includes(projectTag)) known.delete(id);
-      else if (session.lifecycle_status !== 'archived' && !isResolved(session, chat.resolvedAt.get(id))) {
-        threads.push(toRawThread(id, session, options.repository));
-      }
+      else sessions.set(id, session);
     }
     saveIds(options.filePath, known);
+    const newer = await findNewerChat(control, chats.at(-1)!, sessions, projectTag);
+    if (newer) saveIds(chatsPath, new Set([...chats.slice(1), newer]));
+    const threads = [...sessions]
+      .filter(([id, session]) => session.lifecycle_status !== 'archived' && !isResolved(session, resolvedAt.get(id)))
+      .map(([id, session]) => toRawThread(id, session, options.repository));
     const oldest = Date.now() - KEEP_QUIET_THREADS_MS;
     return threads.filter((thread) => thread.state === 'working' || Date.parse(thread.updatedAt) >= oldest);
   } finally {
@@ -59,27 +67,52 @@ export async function readProjectThreads(options: ProjectThreadsOptions): Promis
   }
 }
 
+/**
+ * A project replaces its chat now and then and leaves no pointer in the old one. The new chat sends messages
+ * to threads, so it is named in their transcripts.
+ */
+async function findNewerChat(
+  control: ClaudeControl, latest: string, threads: Map<string, Record<string, unknown>>, projectTag: string,
+): Promise<string | null> {
+  if ((await readSession(control, latest)).lifecycle_status !== 'archived') return null;
+  const recent = [...threads]
+    .filter(([, session]) => tagsOf(session).includes('hearth-thread'))
+    .sort((a, b) => String(b[1].updated_at).localeCompare(String(a[1].updated_at)))
+    .slice(0, THREADS_ASKED_FOR_NEW_CHAT);
+  const named = new Set<string>();
+  for (const [threadId] of recent) {
+    for (const id of await readChat(control, threadId, new Map()).catch(() => [])) named.add(id);
+  }
+  named.delete(latest);
+  for (const id of named) {
+    if (threads.has(id)) continue;
+    const session = await readSession(control, id).catch(() => null);
+    const tags = session ? tagsOf(session) : [];
+    if (session && session.lifecycle_status !== 'archived' && tags.includes('hearth-overview') && tags.includes(projectTag)) return id;
+  }
+  return null;
+}
+
 function asSessionId(id: string): string {
   return id.replace(/^cse_/, 'session_');
 }
 
 /**
- * The thread ids that the chat names, and when each was resolved according to the thread listings in it.
- * The session itself does not say that. The transcript runs from old to new, so the newest listing wins.
+ * The thread ids that a transcript names. The thread listings in it also say when a thread was resolved, which
+ * the session itself does not; the transcript runs from old to new, so the newest listing wins.
  */
-async function readChat(control: ClaudeControl, hubId: string): Promise<{ ids: Set<string>; resolvedAt: Map<string, number> }> {
+async function readChat(control: ClaudeControl, sessionId: string, resolvedAt: Map<string, number>): Promise<Set<string>> {
   const ids = new Set<string>();
-  const resolvedAt = new Map<string, number>();
   let cursor: string | undefined;
   for (let page = 0; page < MOST_PAGES; page += 1) {
-    const body = await control.ask({ subtype: 'get_cloud_session_transcript', session_id: hubId, limit: PAGE_SIZE, ...(cursor && { cursor }) });
+    const body = await control.ask({ subtype: 'get_cloud_session_transcript', session_id: sessionId, limit: PAGE_SIZE, ...(cursor && { cursor }) });
     for (const [id] of JSON.stringify(body).matchAll(SESSION_ID)) ids.add(asSessionId(id));
     for (const text of textsIn(body)) noteListings(text, resolvedAt);
     const next = asText(body.next_cursor);
     if (!next || next === cursor) break;
     cursor = next;
   }
-  return { ids, resolvedAt };
+  return ids;
 }
 
 function textsIn(value: unknown): string[] {
